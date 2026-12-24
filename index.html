@@ -218,10 +218,19 @@
      both. The API replaces #ytMount with an iframe of the same id,
      the fallback nests one inside it — both shapes get the same
      sizing. */
-  #ytMount{position:absolute;left:50%;top:50%;width:320px;height:180px;
-    transform:translate(-50%,-50%);opacity:1;pointer-events:none;z-index:0}
+  /* !important + right/bottom auto: the API may leave inline
+     width/height on the iframe (setSize), and .layer iframe sets
+     inset:0 — either one left in play makes the box over-constrained
+     and Safari resolves it by shifting the player sideways. The
+     mount's box must be exactly what is declared here, always. */
+  #ytMount{position:absolute;left:50%!important;top:50%!important;
+    right:auto!important;bottom:auto!important;margin:0!important;
+    width:320px!important;height:180px!important;
+    transform:translate(-50%,-50%)!important;opacity:1;pointer-events:none;z-index:0}
   iframe#ytMount{border:0}
-  #ytMount iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #ytMount iframe{position:absolute;left:0!important;top:0!important;
+    right:auto!important;bottom:auto!important;margin:0!important;
+    width:100%!important;height:100%!important;transform:none!important;border:0}
   /* Ambient backdrop: a deep, even gradient in the cover's dominant
      hue with a soft light pool behind the artwork and a vignette at
      the edges. No image is repeated or blurred, so there are no
@@ -278,13 +287,29 @@
     background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
     font-size:11.5px;font-weight:800;letter-spacing:.1em;backdrop-filter:blur(6px)}
   .stage-badge[hidden]{display:none}
-  /* Ad reveal: while a YouTube ad is playing, the player frame grows
-     to fill the stage above the cover so the ad's own "略過廣告"
-     button is visible and tappable; the cover fades out under it.
-     When the ad ends or is skipped, JS drops .ad-mode and the frame
-     returns to its covered 320x180 spot. */
-  .stage.ad-mode #ytMount{left:0;top:0;width:100%;height:100%;
-    transform:none;z-index:4;pointer-events:auto}
+  /* Ad reveal: while a YouTube ad is playing, the player frame is
+     revealed above the cover so the ad's own "略過廣告" button is
+     visible and tappable; the cover fades out under it. When the ad
+     ends or is skipped, JS drops .ad-mode and the frame returns to
+     its covered 320x180 spot.
+     The revealed frame is NOT stretched to fill the stage: the stage
+     is wider than 16:9 in landscape (and taller in portrait), and a
+     stage-sized iframe left the player's own layout offset to the
+     right with the skip button cropped off by the stage edge (seen
+     on the phone, ad and plain video alike). Instead the frame is
+     the largest true 16:9 box that fits inside the stage, centred,
+     with a small margin on every side so nothing — least of all the
+     bottom-right skip button — touches the stage's rounded,
+     overflow-hidden edge. cqw/cqh are the stage's own size (it is a
+     size container), so this holds in portrait, landscape and
+     forced-rotation alike. JS mirrors this exact box into
+     ytPlayer.setSize() so the player's internal layout matches. */
+  .stage.ad-mode #ytMount{
+    left:50%!important;top:50%!important;
+    width:min(98cqw,174.222cqh)!important;
+    height:min(98cqh,55.125cqw)!important;
+    transform:translate(-50%,-50%)!important;
+    z-index:4;pointer-events:auto}
   .cover-overlay{transition:opacity .25s ease}
   .stage.ad-mode .cover-overlay{opacity:0;pointer-events:none}
   #adBadge{left:auto;right:10px;z-index:5;pointer-events:none}
@@ -1538,7 +1563,10 @@ function itemKey(item){
 }
 window.onYouTubeIframeAPIReady=function(){
   ytPlayer=new YT.Player("ytMount",{
-    width:"100%",height:"100%",
+    /* Exact mount size, not "100%": the player must start life
+       believing it is 320x180, the box it actually renders in under
+       the cover, or its internal layout is offset when revealed. */
+    width:320,height:180,
     playerVars:{controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
     events:{
       onReady:function(){
@@ -1759,6 +1787,30 @@ function paintAdToggle(){
   b.textContent=ytAdMode?"回到封面":"廣告？露出略過";
   b.setAttribute("aria-pressed",ytAdMode?"true":"false");
 }
+/* Mirror the CSS ad-mode box (largest centred 16:9 inside the stage,
+   98% for margin) into the player itself. Resizing the iframe by CSS
+   alone left the player's internal layout at its old size/offset on
+   iOS — the picture sat right of centre and the skip button fell
+   outside the stage. setSize() forces the internal relayout to the
+   exact rendered box; on the way back it restores 320x180 so the
+   covered mount and the player agree again. */
+function fitAdPlayer(){
+  if(!ytReady||!ytPlayer||!ytPlayer.setSize)return;
+  try{
+    if(ytAdMode){
+      var r=$("stage").getBoundingClientRect();
+      /* In forced rotation the dash is CSS-rotated, so the rect's
+         width/height are the on-screen (swapped) ones; the stage's
+         layout size is what the iframe actually gets. */
+      var sw=$("stage").clientWidth,sh=$("stage").clientHeight;
+      if(!sw||!sh){sw=r.width;sh=r.height;}
+      var w=Math.min(sw,sh*16/9)*0.98,h=w*9/16;
+      ytPlayer.setSize(Math.round(w),Math.round(h));
+    }else{
+      ytPlayer.setSize(320,180);
+    }
+  }catch(e){}
+}
 function setAdMode(on){
   ytAdMode=on;
   $("stage").classList.toggle("ad-mode",on);
@@ -1772,7 +1824,24 @@ function setAdMode(on){
       else{fr.setAttribute("aria-hidden","true");fr.setAttribute("tabindex","-1");}
     }
   }catch(e){}
+  /* After the class lands (and again once any rotation/layout has
+     settled), pin the player's internal size to the revealed box. */
+  requestAnimationFrame(fitAdPlayer);
+  setTimeout(fitAdPlayer,350);
 }
+/* Rotating the phone mid-ad changes the stage; re-fit so the skip
+   button stays inside it in the new orientation too. */
+var adFitTimer=null;
+window.addEventListener("resize",function(){
+  if(!ytAdMode)return;
+  clearTimeout(adFitTimer);
+  adFitTimer=setTimeout(fitAdPlayer,180);
+});
+window.addEventListener("orientationchange",function(){
+  if(!ytAdMode)return;
+  setTimeout(fitAdPlayer,350);
+  setTimeout(fitAdPlayer,800);
+});
 function resetAdWatch(){
   ytAdSuspectStreak=0;ytAdClearStreak=0;ytAdSuppressClear=0;
   ytAdManual=false;ytAdManualSaw=false;ytAdSuppress=false;
