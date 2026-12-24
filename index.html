@@ -300,14 +300,20 @@
      the largest true 16:9 box that fits inside the stage, centred,
      with a small margin on every side so nothing — least of all the
      bottom-right skip button — touches the stage's rounded,
-     overflow-hidden edge. cqw/cqh are the stage's own size (it is a
-     size container), so this holds in portrait, landscape and
-     forced-rotation alike. JS mirrors this exact box into
-     ytPlayer.setSize() so the player's internal layout matches. */
+     overflow-hidden edge. The phone stage is wider than 16:9 in
+     both orientations, so height:98% + aspect-ratio gives that box
+     without container-query units (the cqw/cqh version centred in
+     portrait but rendered too wide in landscape on the phone, and
+     the skip button fell in the cropped strip). max-width caps the
+     frame inside the stage on taller stages; JS then pins the exact
+     pixel box inline and mirrors it into ytPlayer.setSize(), so the
+     rendered frame and the player's internal layout always agree —
+     including after rotating mid-ad, where a stale portrait-sized
+     internal layout is what pushed the picture right. */
   .stage.ad-mode #ytMount{
     left:50%!important;top:50%!important;
-    width:min(98cqw,174.222cqh)!important;
-    height:min(98cqh,55.125cqw)!important;
+    width:auto!important;height:98%!important;aspect-ratio:16/9;
+    max-width:98%!important;max-height:98%!important;
     transform:translate(-50%,-50%)!important;
     z-index:4;pointer-events:auto}
   .cover-overlay{transition:opacity .25s ease}
@@ -1571,6 +1577,9 @@ window.onYouTubeIframeAPIReady=function(){
     events:{
       onReady:function(){
         ytReady=true;
+        /* The API just replaced the mount with its iframe; if an ad
+           reveal is already up, re-pin frame + internal size to it. */
+        try{adFitKey="";fitAdPlayer();}catch(e){}
         try{
           var fr=ytPlayer.getIframe();
           /* Delegate autoplay to the embed so a click on our cover /
@@ -1787,27 +1796,46 @@ function paintAdToggle(){
   b.textContent=ytAdMode?"回到封面":"廣告？露出略過";
   b.setAttribute("aria-pressed",ytAdMode?"true":"false");
 }
-/* Mirror the CSS ad-mode box (largest centred 16:9 inside the stage,
-   98% for margin) into the player itself. Resizing the iframe by CSS
-   alone left the player's internal layout at its old size/offset on
-   iOS — the picture sat right of centre and the skip button fell
-   outside the stage. setSize() forces the internal relayout to the
-   exact rendered box; on the way back it restores 320x180 so the
-   covered mount and the player agree again. */
+/* Pin the revealed frame to the largest centred 16:9 box inside the
+   stage (98% for margin) in exact pixels, and mirror that same box
+   into the player itself. Resizing the iframe by CSS alone left the
+   player's internal layout at its old size/offset on iOS — the
+   picture sat right of centre and the skip button fell in the
+   cropped strip, worst when rotating portrait -> landscape mid-ad:
+   the frame shrank to the landscape stage while the internal layout
+   kept the portrait size. Inline !important pixels (not container
+   units) size the frame, setSize() forces the internal relayout to
+   the identical box, and the poll below re-fits whenever the stage
+   size changes, so no rotation path can leave a stale size behind.
+   On the way back the inline size is cleared and 320x180 restored
+   so the covered mount and the player agree again. */
+var adFitKey="";
 function fitAdPlayer(){
-  if(!ytReady||!ytPlayer||!ytPlayer.setSize)return;
   try{
+    var mount=$("ytMount");
     if(ytAdMode){
-      var r=$("stage").getBoundingClientRect();
-      /* In forced rotation the dash is CSS-rotated, so the rect's
-         width/height are the on-screen (swapped) ones; the stage's
-         layout size is what the iframe actually gets. */
+      /* In forced rotation the dash is CSS-rotated, so a bounding
+         rect's width/height are the on-screen (swapped) ones; the
+         stage's layout size is what the iframe actually gets, in
+         native landscape and forced rotation alike. */
       var sw=$("stage").clientWidth,sh=$("stage").clientHeight;
-      if(!sw||!sh){sw=r.width;sh=r.height;}
-      var w=Math.min(sw,sh*16/9)*0.98,h=w*9/16;
-      ytPlayer.setSize(Math.round(w),Math.round(h));
+      if(!sw||!sh)return;
+      var key=sw+"x"+sh;
+      if(key===adFitKey)return;
+      adFitKey=key;
+      var w=Math.round(Math.min(sw,sh*16/9)*0.98),h=Math.round(w*9/16);
+      if(mount){
+        mount.style.setProperty("width",w+"px","important");
+        mount.style.setProperty("height",h+"px","important");
+      }
+      if(ytReady&&ytPlayer&&ytPlayer.setSize)ytPlayer.setSize(w,h);
     }else{
-      ytPlayer.setSize(320,180);
+      adFitKey="";
+      if(mount){
+        mount.style.removeProperty("width");
+        mount.style.removeProperty("height");
+      }
+      if(ytReady&&ytPlayer&&ytPlayer.setSize)ytPlayer.setSize(320,180);
     }
   }catch(e){}
 }
@@ -1824,24 +1852,39 @@ function setAdMode(on){
       else{fr.setAttribute("aria-hidden","true");fr.setAttribute("tabindex","-1");}
     }
   }catch(e){}
-  /* After the class lands (and again once any rotation/layout has
-     settled), pin the player's internal size to the revealed box. */
+  /* Pin the frame + internal size synchronously with the class, so
+     not even one frame renders at a stale size, then again once any
+     rotation/layout has settled. */
+  adFitKey="";
+  fitAdPlayer();
   requestAnimationFrame(fitAdPlayer);
   setTimeout(fitAdPlayer,350);
 }
 /* Rotating the phone mid-ad changes the stage; re-fit so the skip
-   button stays inside it in the new orientation too. */
+   button stays inside it in the new orientation too. Events alone
+   proved unreliable in the standalone home-screen app (a portrait
+   reveal rotated to landscape kept the portrait internal size), so
+   while revealed, poll the stage size and re-fit on any change —
+   fitAdPlayer() no-ops until the size actually differs. This covers
+   native landscape, forced rotation, and switching between them. */
 var adFitTimer=null;
 window.addEventListener("resize",function(){
   if(!ytAdMode)return;
+  fitAdPlayer();
   clearTimeout(adFitTimer);
   adFitTimer=setTimeout(fitAdPlayer,180);
 });
 window.addEventListener("orientationchange",function(){
   if(!ytAdMode)return;
+  setTimeout(fitAdPlayer,120);
   setTimeout(fitAdPlayer,350);
   setTimeout(fitAdPlayer,800);
 });
+if(window.visualViewport)
+  window.visualViewport.addEventListener("resize",function(){
+    if(ytAdMode)fitAdPlayer();
+  });
+setInterval(function(){if(ytAdMode)fitAdPlayer();},300);
 function resetAdWatch(){
   ytAdSuspectStreak=0;ytAdClearStreak=0;ytAdSuppressClear=0;
   ytAdManual=false;ytAdManualSaw=false;ytAdSuppress=false;
