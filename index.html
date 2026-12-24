@@ -207,22 +207,26 @@
   .layer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   /* The MV picture is omitted entirely: the stage shows only the
      album cover. The YouTube iframe stays rendered at the smallest
-     size YouTube plays reliably (320x180) but fully transparent and
-     unclickable, under the cover overlay. It is never display:none
-     or visibility:hidden — iOS stops playback for players removed
-     from rendering, while a transparent rendered player keeps the
-     audio going. The API replaces #ytMount with an iframe of the
-     same id, the fallback nests one inside it — both shapes get the
-     same hidden sizing. */
+     size YouTube plays reliably (320x180), unclickable, UNDER the
+     opaque ambient backdrop (z-index below .cover-ambient), so the
+     MV never shows. It must not be opacity:0 / display:none /
+     visibility:hidden: desktop Chrome and the YouTube player treat
+     a fully transparent player as not visible and refuse or pause
+     playback (the phone tolerated it, the desktop did not), and iOS
+     stops playback for players removed from rendering. Rendered
+     opaque but covered by the ambient layer keeps audio playing on
+     both. The API replaces #ytMount with an iframe of the same id,
+     the fallback nests one inside it — both shapes get the same
+     sizing. */
   #ytMount{position:absolute;left:50%;top:50%;width:320px;height:180px;
-    transform:translate(-50%,-50%);opacity:0;pointer-events:none;z-index:1}
+    transform:translate(-50%,-50%);opacity:1;pointer-events:none;z-index:0}
   iframe#ytMount{border:0}
   #ytMount iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   /* Ambient backdrop: a deep, even gradient in the cover's dominant
      hue with a soft light pool behind the artwork and a vignette at
      the edges. No image is repeated or blurred, so there are no
      ghost shapes or hard seams anywhere on the stage. */
-  .cover-ambient{position:absolute;inset:0;z-index:0;
+  .cover-ambient{position:absolute;inset:0;z-index:1;
     background:
       radial-gradient(95% 130% at 50% 34%,
         hsl(var(--amb-h) var(--amb-s) 30% / .55),
@@ -564,112 +568,116 @@
     .iconbtn{font-size:11px;padding:3px 5px;min-width:30px}
     .limitrow .lab{display:none}
   }
-  /* ---------- forced landscape: rotate whole dash inside a portrait frame ---------- */
-  body.rot-cw,body.rot-ccw{overflow:hidden}
-  body.rot-cw .dash,body.rot-ccw .dash{
-    position:fixed;top:0;left:0;width:100dvh;height:100dvw;min-height:0;
-    grid-template-columns:1.08fr .92fr;grid-template-rows:1fr;
-    transform-origin:top left;
-  }
-  body.rot-cw .dash{transform:rotate(90deg) translateY(-100%)}
-  body.rot-ccw .dash{transform:rotate(-90deg) translateX(-100%)}
-  body.rot-cw .rotate-hint,body.rot-ccw .rotate-hint{display:none}
-  body.rot-cw .gauge,body.rot-ccw .gauge{height:min(100%,58vw)}
-  body.rot-cw .stage,body.rot-ccw .stage{min-height:0}
-  body.rot-cw .disc,body.rot-ccw .disc{display:none}
-  body.rot-cw .speed,body.rot-ccw .speed{font-size:clamp(56px,17vw,110px)}
-  body.rot-cw .unit,body.rot-ccw .unit{font-size:clamp(11px,2.2vw,15px)}
-  body.rot-cw .heading,body.rot-ccw .heading{font-size:clamp(12px,2.4vw,16px)}
-  body.rot-cw .clock,body.rot-ccw .clock{font-size:clamp(16px,3.4vw,24px)}
-  body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:clamp(15px,3.6vw,22px)}
-  body.rot-cw .svc-row,body.rot-ccw .svc-row{padding-top:8px}
-  body.rot-cw .svc,body.rot-ccw .svc{height:38px;width:38px;font-size:12.5px}
-  body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{width:auto;padding:0 9px 0 7px}
-  body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:38px;padding:0 11px}
-  body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:none}
-  body.rot-cw .stage,body.rot-ccw .stage{margin-top:8px}
-  body.rot-cw .now,body.rot-ccw .now{padding-top:8px}
-  body.rot-cw .song-title,body.rot-ccw .song-title{font-size:19px}
-  body.rot-cw .progress-row,body.rot-ccw .progress-row{padding-top:3px}
-  body.rot-cw .controls,body.rot-ccw .controls{gap:13px;padding-bottom:10px}
-  body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:64px;height:64px}
-  body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
-  body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
-  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:52px;height:52px}
-  body.rot-cw .strip,body.rot-ccw .strip{padding-top:8px;flex-wrap:nowrap}
-  body.rot-cw .pill,body.rot-ccw .pill{font-size:11.5px;padding:3px 8px}
-  body.rot-cw .iconbtn,body.rot-ccw .iconbtn{padding:6px 8px;min-width:36px;white-space:nowrap}
-  body.rot-cw .limitrow,body.rot-ccw .limitrow{padding-bottom:9px}
-  body.rot-cw .stage-empty,body.rot-ccw .stage-empty{gap:6px;padding:10px}
-  body.rot-cw .stage-empty p,body.rot-ccw .stage-empty p{font-size:12.5px;line-height:1.5}
-  body.rot-cw .startbox p,body.rot-ccw .startbox p{display:none}
-  body.rot-cw .bigstart,body.rot-ccw .bigstart{min-height:48px;padding:10px 22px;font-size:17px}
-  /* forced landscape gets the same compact single-row layout as real
-     phone landscape (dash height = portrait width, so vw units) */
-  body.rot-cw .dash,body.rot-ccw .dash{gap:8px}
-  body.rot-cw .strip,body.rot-ccw .strip{padding:8px 10px 0;gap:6px}
-  body.rot-cw .strip .spacer,body.rot-ccw .strip .spacer{min-width:0}
-  body.rot-cw .clock,body.rot-ccw .clock{font-size:19px;white-space:nowrap}
-  body.rot-cw .clock small,body.rot-ccw .clock small{display:none}
-  body.rot-cw .pill,body.rot-ccw .pill{min-height:28px;font-size:11px;padding:3px 8px;min-width:0}
-  body.rot-cw .iconbtn,body.rot-ccw .iconbtn{min-height:34px;min-width:34px;padding:4px 7px;font-size:12px;white-space:nowrap}
-  body.rot-cw section.panel:not(.music-panel),body.rot-ccw section.panel:not(.music-panel){
-    display:grid;grid-template-rows:auto minmax(0,1fr) auto}
-  body.rot-cw .gauge-wrap,body.rot-ccw .gauge-wrap{padding:0 6px;min-height:0}
-  body.rot-cw .gauge,body.rot-ccw .gauge{height:min(100%,74vw)}
-  body.rot-cw .speed,body.rot-ccw .speed{font-size:clamp(68px,21vw,132px)}
-  body.rot-cw .unit,body.rot-ccw .unit{font-size:13px;margin-top:0}
-  body.rot-cw .heading,body.rot-ccw .heading{font-size:13.5px;margin-top:4px}
-  body.rot-cw .stats,body.rot-ccw .stats{position:absolute;left:10px;right:10px;top:50px;bottom:56px;z-index:2;
-    display:grid;grid-template-columns:auto auto;grid-template-rows:1fr;grid-auto-flow:column;
-    justify-content:space-between;align-content:center;
-    gap:0;padding:0;pointer-events:none}
-  body.rot-cw .stat,body.rot-ccw .stat{display:flex;flex-direction:column;gap:1px;width:66px;min-width:0;
-    padding:6px 8px 7px;border-radius:12px;text-align:left;align-items:flex-start;
-    background:rgba(13,19,32,.72);align-self:center}
-  body.rot-cw .stat:nth-child(2),body.rot-ccw .stat:nth-child(2){
-    justify-self:end;text-align:right;align-items:flex-end}
-  body.rot-cw .stat .k,body.rot-ccw .stat .k{font-size:10px;letter-spacing:.14em;padding-left:0}
-  body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:17px}
-  body.rot-cw .limitrow,body.rot-ccw .limitrow{flex-wrap:nowrap;gap:7px;padding:7px 10px 9px;justify-content:flex-end}
-  body.rot-cw .limitrow .lab,body.rot-ccw .limitrow .lab{display:none}
-  body.rot-cw .limitrow .chip,body.rot-ccw .limitrow .chip{flex:none;min-width:0;min-height:33px;
-    padding:4px 15px;font-size:13px;border-radius:10px;white-space:nowrap}
-  body.rot-cw .chip.reset,body.rot-ccw .chip.reset{margin-left:0}
-  body.rot-cw .limit-menu,body.rot-ccw .limit-menu{left:auto;right:0}
-  body.rot-cw .limit-menu .chip,body.rot-ccw .limit-menu .chip{min-width:42px;min-height:38px;padding:4px 8px}
-  body.rot-cw .svc-row,body.rot-ccw .svc-row{padding:8px 10px 0;gap:7px}
-  body.rot-cw .services,body.rot-ccw .services{flex:none}
-  body.rot-cw .services.open .svc,body.rot-ccw .services.open .svc{margin-right:6px}
-  body.rot-cw .svc,body.rot-ccw .svc{width:34px;height:34px;font-size:12.5px}
-  body.rot-cw .svc .glyph,body.rot-ccw .svc .glyph,
-  body.rot-cw .svc .glyph svg,body.rot-ccw .svc .glyph svg{width:22px;height:22px}
-  body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{
-    width:auto;padding:0 8px 0 6px;
-    box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 45%, transparent)}
-  body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:34px;padding:0 11px;margin-left:0;flex:none;font-size:13px}
-  body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:inline}
-  body.rot-cw .capsules,body.rot-ccw .capsules{padding:0;gap:5px}
-  body.rot-cw .capsule,body.rot-ccw .capsule{height:32px;font-size:12px;padding-left:10px}
-  body.rot-cw .capsule-x,body.rot-ccw .capsule-x{width:22px;height:22px}
-  body.rot-cw .stage,body.rot-ccw .stage{flex:1;aspect-ratio:auto;min-height:0;margin:8px 10px 0}
-  body.rot-cw .now,body.rot-ccw .now{padding:8px 12px 0}
-  body.rot-cw .song-title,body.rot-ccw .song-title{font-size:18px}
-  body.rot-cw .song-sub,body.rot-ccw .song-sub{font-size:12px;margin-top:1px}
-  body.rot-cw .progress-row,body.rot-ccw .progress-row{padding:2px 12px 0;gap:9px}
-  body.rot-cw .ptrack,body.rot-ccw .ptrack{height:22px}
-  body.rot-cw .controls,body.rot-ccw .controls{gap:12px;padding:2px 10px 9px}
-  body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:62px;height:62px}
-  body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
-  body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
-  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:50px;height:50px}
-  /* Safety net against double rotation: if the viewport is already
-     landscape, forced-rotation transforms never apply, even if the
-     JS class clear is delayed or an orientation event is missed. */
-  @media (orientation:landscape){
+  /* ---------- forced landscape: rotate whole dash inside a portrait frame ----------
+     EVERY forced-rotation rule lives inside this portrait media query.
+     The moment the phone itself turns landscape, none of them apply —
+     not just the transform, but also the vw-based gauge/speed sizing,
+     the absolute stats and the compact rows, which previously kept
+     distorting the native landscape layout until (or unless) the JS
+     class clear landed. That leftover styling is the double-rotation
+     distorted layout coming back. JS still clears the class; CSS no longer
+     depends on it. */
+  @media (orientation:portrait){
+    body.rot-cw,body.rot-ccw{overflow:hidden}
     body.rot-cw .dash,body.rot-ccw .dash{
-      position:static;width:auto;height:100dvh;min-height:0;transform:none}
+      position:fixed;top:0;left:0;width:100dvh;height:100dvw;min-height:0;
+      grid-template-columns:1.08fr .92fr;grid-template-rows:1fr;
+      transform-origin:top left;
+    }
+    body.rot-cw .dash{transform:rotate(90deg) translateY(-100%)}
+    body.rot-ccw .dash{transform:rotate(-90deg) translateX(-100%)}
+    body.rot-cw .rotate-hint,body.rot-ccw .rotate-hint{display:none}
+    body.rot-cw .gauge,body.rot-ccw .gauge{height:min(100%,58vw)}
+    body.rot-cw .stage,body.rot-ccw .stage{min-height:0}
+    body.rot-cw .disc,body.rot-ccw .disc{display:none}
+    body.rot-cw .speed,body.rot-ccw .speed{font-size:clamp(56px,17vw,110px)}
+    body.rot-cw .unit,body.rot-ccw .unit{font-size:clamp(11px,2.2vw,15px)}
+    body.rot-cw .heading,body.rot-ccw .heading{font-size:clamp(12px,2.4vw,16px)}
+    body.rot-cw .clock,body.rot-ccw .clock{font-size:clamp(16px,3.4vw,24px)}
+    body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:clamp(15px,3.6vw,22px)}
+    body.rot-cw .svc-row,body.rot-ccw .svc-row{padding-top:8px}
+    body.rot-cw .svc,body.rot-ccw .svc{height:38px;width:38px;font-size:12.5px}
+    body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{width:auto;padding:0 9px 0 7px}
+    body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:38px;padding:0 11px}
+    body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:none}
+    body.rot-cw .stage,body.rot-ccw .stage{margin-top:8px}
+    body.rot-cw .now,body.rot-ccw .now{padding-top:8px}
+    body.rot-cw .song-title,body.rot-ccw .song-title{font-size:19px}
+    body.rot-cw .progress-row,body.rot-ccw .progress-row{padding-top:3px}
+    body.rot-cw .controls,body.rot-ccw .controls{gap:13px;padding-bottom:10px}
+    body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:64px;height:64px}
+    body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
+    body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
+    body.rot-cw .cover-play,body.rot-ccw .cover-play{width:52px;height:52px}
+    body.rot-cw .strip,body.rot-ccw .strip{padding-top:8px;flex-wrap:nowrap}
+    body.rot-cw .pill,body.rot-ccw .pill{font-size:11.5px;padding:3px 8px}
+    body.rot-cw .iconbtn,body.rot-ccw .iconbtn{padding:6px 8px;min-width:36px;white-space:nowrap}
+    body.rot-cw .limitrow,body.rot-ccw .limitrow{padding-bottom:9px}
+    body.rot-cw .stage-empty,body.rot-ccw .stage-empty{gap:6px;padding:10px}
+    body.rot-cw .stage-empty p,body.rot-ccw .stage-empty p{font-size:12.5px;line-height:1.5}
+    body.rot-cw .startbox p,body.rot-ccw .startbox p{display:none}
+    body.rot-cw .bigstart,body.rot-ccw .bigstart{min-height:48px;padding:10px 22px;font-size:17px}
+    /* forced landscape gets the same compact single-row layout as real
+       phone landscape (dash height = portrait width, so vw units) */
+    body.rot-cw .dash,body.rot-ccw .dash{gap:8px}
+    body.rot-cw .strip,body.rot-ccw .strip{padding:8px 10px 0;gap:6px}
+    body.rot-cw .strip .spacer,body.rot-ccw .strip .spacer{min-width:0}
+    body.rot-cw .clock,body.rot-ccw .clock{font-size:19px;white-space:nowrap}
+    body.rot-cw .clock small,body.rot-ccw .clock small{display:none}
+    body.rot-cw .pill,body.rot-ccw .pill{min-height:28px;font-size:11px;padding:3px 8px;min-width:0}
+    body.rot-cw .iconbtn,body.rot-ccw .iconbtn{min-height:34px;min-width:34px;padding:4px 7px;font-size:12px;white-space:nowrap}
+    body.rot-cw section.panel:not(.music-panel),body.rot-ccw section.panel:not(.music-panel){
+      display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+    body.rot-cw .gauge-wrap,body.rot-ccw .gauge-wrap{padding:0 6px;min-height:0}
+    body.rot-cw .gauge,body.rot-ccw .gauge{height:min(100%,74vw)}
+    body.rot-cw .speed,body.rot-ccw .speed{font-size:clamp(68px,21vw,132px)}
+    body.rot-cw .unit,body.rot-ccw .unit{font-size:13px;margin-top:0}
+    body.rot-cw .heading,body.rot-ccw .heading{font-size:13.5px;margin-top:4px}
+    body.rot-cw .stats,body.rot-ccw .stats{position:absolute;left:10px;right:10px;top:50px;bottom:56px;z-index:2;
+      display:grid;grid-template-columns:auto auto;grid-template-rows:1fr;grid-auto-flow:column;
+      justify-content:space-between;align-content:center;
+      gap:0;padding:0;pointer-events:none}
+    body.rot-cw .stat,body.rot-ccw .stat{display:flex;flex-direction:column;gap:1px;width:66px;min-width:0;
+      padding:6px 8px 7px;border-radius:12px;text-align:left;align-items:flex-start;
+      background:rgba(13,19,32,.72);align-self:center}
+    body.rot-cw .stat:nth-child(2),body.rot-ccw .stat:nth-child(2){
+      justify-self:end;text-align:right;align-items:flex-end}
+    body.rot-cw .stat .k,body.rot-ccw .stat .k{font-size:10px;letter-spacing:.14em;padding-left:0}
+    body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:17px}
+    body.rot-cw .limitrow,body.rot-ccw .limitrow{flex-wrap:nowrap;gap:7px;padding:7px 10px 9px;justify-content:flex-end}
+    body.rot-cw .limitrow .lab,body.rot-ccw .limitrow .lab{display:none}
+    body.rot-cw .limitrow .chip,body.rot-ccw .limitrow .chip{flex:none;min-width:0;min-height:33px;
+      padding:4px 15px;font-size:13px;border-radius:10px;white-space:nowrap}
+    body.rot-cw .chip.reset,body.rot-ccw .chip.reset{margin-left:0}
+    body.rot-cw .limit-menu,body.rot-ccw .limit-menu{left:auto;right:0}
+    body.rot-cw .limit-menu .chip,body.rot-ccw .limit-menu .chip{min-width:42px;min-height:38px;padding:4px 8px}
+    body.rot-cw .svc-row,body.rot-ccw .svc-row{padding:8px 10px 0;gap:7px}
+    body.rot-cw .services,body.rot-ccw .services{flex:none}
+    body.rot-cw .services.open .svc,body.rot-ccw .services.open .svc{margin-right:6px}
+    body.rot-cw .svc,body.rot-ccw .svc{width:34px;height:34px;font-size:12.5px}
+    body.rot-cw .svc .glyph,body.rot-ccw .svc .glyph,
+    body.rot-cw .svc .glyph svg,body.rot-ccw .svc .glyph svg{width:22px;height:22px}
+    body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{
+      width:auto;padding:0 8px 0 6px;
+      box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 45%, transparent)}
+    body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:34px;padding:0 11px;margin-left:0;flex:none;font-size:13px}
+    body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:inline}
+    body.rot-cw .capsules,body.rot-ccw .capsules{padding:0;gap:5px}
+    body.rot-cw .capsule,body.rot-ccw .capsule{height:32px;font-size:12px;padding-left:10px}
+    body.rot-cw .capsule-x,body.rot-ccw .capsule-x{width:22px;height:22px}
+    body.rot-cw .stage,body.rot-ccw .stage{flex:1;aspect-ratio:auto;min-height:0;margin:8px 10px 0}
+    body.rot-cw .now,body.rot-ccw .now{padding:8px 12px 0}
+    body.rot-cw .song-title,body.rot-ccw .song-title{font-size:18px}
+    body.rot-cw .song-sub,body.rot-ccw .song-sub{font-size:12px;margin-top:1px}
+    body.rot-cw .progress-row,body.rot-ccw .progress-row{padding:2px 12px 0;gap:9px}
+    body.rot-cw .ptrack,body.rot-ccw .ptrack{height:22px}
+    body.rot-cw .controls,body.rot-ccw .controls{gap:12px;padding:2px 10px 9px}
+    body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:62px;height:62px}
+    body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
+    body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
+    body.rot-cw .cover-play,body.rot-ccw .cover-play{width:50px;height:50px}
   }
+
   @media (prefers-reduced-motion:reduce){
     .disc,.over-banner.show,.capsule.playing .dot,.cover-frame img.swap,.cover-overlay{animation:none}
     .cover-frame,.stage,.svc,.svc .chev{transition:none}
@@ -994,7 +1002,14 @@ $("fsBtn").addEventListener("click",function(){
    transform in landscape even before the class is cleared. */
 var rotState=0; /* 0 = normal, 1 = clockwise, -1 = counter-clockwise */
 function nativeLandscape(){
-  return window.innerWidth>=window.innerHeight;
+  /* Viewport only, never the device sensor: with orientation lock on
+     (or in a webview that stays portrait) the device can be sideways
+     while the viewport is still portrait, and forced rotation must
+     stay. Any viewport signal saying landscape cancels it. */
+  if(window.matchMedia&&window.matchMedia("(orientation: landscape)").matches)return true;
+  if(window.innerWidth>window.innerHeight)return true;
+  var vv=window.visualViewport;
+  return !!(vv&&vv.width>vv.height);
 }
 var lastRotateLabel="";
 function paintRotateBtn(){
@@ -1043,6 +1058,8 @@ if(window.matchMedia){
   if(mq.addEventListener)mq.addEventListener("change",onMq);
   else if(mq.addListener)mq.addListener(onMq);
 }
+window.addEventListener("pageshow",syncOrientation);
+document.addEventListener("visibilitychange",syncOrientation);
 setInterval(syncOrientation,400);
 syncOrientation();
 
@@ -1479,6 +1496,14 @@ function paintStage(){
    reload the selected item instead of resuming the stale queue (which is
    how pressing play on playlist 2 used to jump back to playlist 1). */
 var ytQueueKey=null;
+/* Key of the item we last handed to load/cue. Distinct from
+   ytQueueKey (confirmed by a state event): on desktop Chrome a
+   cued playlist may not confirm until it actually plays, so
+   treating "unconfirmed" as "wrong queue" made every play press
+   stop+clear+reload instead of playing — the desktop no-sound
+   loop. Since loadYtItem stops and clears the old queue before
+   loading, the loaded item cannot be a stale playlist. */
+var ytLoadedKey=null;
 function itemKey(item){
   if(!item)return "";
   return item.svc+"|"+item.kind+"|"+
@@ -1493,6 +1518,9 @@ window.onYouTubeIframeAPIReady=function(){
         ytReady=true;
         try{
           var fr=ytPlayer.getIframe();
+          /* Delegate autoplay to the embed so a click on our cover /
+             play button can start sound in desktop Chrome. */
+          fr.setAttribute("allow","autoplay; encrypted-media; picture-in-picture");
           fr.setAttribute("aria-hidden","true");
           fr.setAttribute("tabindex","-1");
           fr.title="YouTube Music 音訊播放";
@@ -1540,10 +1568,10 @@ function ytFallback(autoplay){
   if(!src)return;
   $("ytMount").innerHTML="";
   var f=document.createElement("iframe");
+  f.allow="autoplay; encrypted-media; picture-in-picture";
   f.src=src;f.title="YouTube Music 音訊播放";
   f.setAttribute("aria-hidden","true");
   f.setAttribute("tabindex","-1");
-  f.allow="autoplay; encrypted-media";
   $("ytMount").appendChild(f);
   ytFallbackPlaying=!!autoplay;
   setPlayingUI(ytFallbackPlaying);
@@ -1569,7 +1597,8 @@ function loadYtItem(item,autoplay){
   if(!ytReady){ytPending={item:item,autoplay:autoplay};ytWantPlay=autoplay;return;}
   /* Kill the previous queue first: if the new load fails or is blocked,
      nothing plays rather than the old playlist resuming. */
-  ytQueueKey=null;
+  ytQueueKey=null;ytLoadedKey=itemKey(item);
+  ytWantPlay=!!autoplay;
   try{ytPlayer.stopVideo();}catch(e){}
   try{ytPlayer.clearVideo();}catch(e){}
   try{
@@ -1620,7 +1649,13 @@ function onYtState(e){
   if(curSvc.id!=="ytmusic")return;
   if(e.data===1){ytErrStreak=0;confirmYtQueue();setPlayingUI(true);refreshYtMeta();}
   else if(e.data===2||e.data===0){setPlayingUI(false);refreshYtMeta();}
-  else if(e.data===5){confirmYtQueue();setPlayingUI(false);refreshYtMeta();}
+  else if(e.data===5){confirmYtQueue();setPlayingUI(false);refreshYtMeta();
+    /* User already pressed play while this was loading/cueing
+       (desktop Chrome often lands in cued instead of playing):
+       start it now rather than waiting for another press. */
+    if(ytWantPlay&&ytLoadedKey===itemKey(curItem)){
+      try{ytPlayer.playVideo();}catch(err){}
+    }}
   else if(e.data===3){confirmYtQueue();}
 }
 function onYtError(e){
@@ -1746,7 +1781,7 @@ function stopAllPlayers(exceptSvc){
     try{ytPlayer.clearVideo();}catch(e){}
   }
   if(ytApiFailed){$("ytMount").innerHTML="";ytFallbackPlaying=false;}
-  ytPending=null;ytWantPlay=false;ytErrStreak=0;ytQueueKey=null;
+  ytPending=null;ytWantPlay=false;ytErrStreak=0;ytQueueKey=null;ytLoadedKey=null;
   if(spotifyCtrl){
     try{spotifyCtrl.pause();}catch(e){}
     if(exceptSvc!=="spotify"&&typeof spotifyCtrl.destroy==="function"){
@@ -1796,11 +1831,16 @@ function playSavedItem(item){
 /* Transport always acts on the selected item. If the player's queue does
    not (yet) hold the selected playlist, reload that playlist instead of
    resuming whatever stale queue is still inside the player. */
-function ytQueueIsSelected(){return !!curItem&&ytQueueKey===itemKey(curItem);}
+function ytQueueIsSelected(){
+  return !!curItem&&(ytQueueKey===itemKey(curItem)||ytLoadedKey===itemKey(curItem));
+}
 function reloadSelectedYt(){
   if(!curItem)return;
+  /* loadPlaylist/loadVideoById already autoplay; an immediate
+     playVideo() right after stop+clear+load can race the load on
+     desktop Chrome and drop the player back to cued. ytWantPlay
+     (set by loadYtItem) restarts it from the cued state instead. */
   loadYtItem(curItem,true);
-  try{ytPlayer.playVideo();}catch(e){}
 }
 function togglePlay(){
   if(curSvc.id==="ytmusic"){
