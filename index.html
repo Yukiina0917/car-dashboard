@@ -10,8 +10,8 @@
      theme-color and the page background are the same pure #000, so
      status bar, safe area and page meet with no visible band. -->
 <meta name="theme-color" content="#000000" />
-<!-- v19: ad-reveal centring fix. The version shows on the
-     "回到封面" button while an ad is revealed and in 換歌單, so the
+<!-- v20: ad-reveal toggle shrunk to a small capsule ("廣告" /
+     "封面") with a tiny v20 marker, also shown in 換歌單, so the
      driver can tell at a glance whether the phone picked up this
      build or is still serving a cached older one. -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -336,15 +336,26 @@
      himself when he hears an ad. Bottom-left, clear of YouTube's
      own skip button at bottom-right; stays above the revealed
      frame so it doubles as the way back to the cover. */
-  .ad-toggle{position:absolute;left:10px;bottom:10px;z-index:6;min-height:42px;
-    padding:8px 15px;border-radius:999px;cursor:pointer;
-    background:rgba(4,6,10,.68);border:1px solid rgba(255,255,255,.3);color:#fff;
-    font-size:13px;font-weight:800;letter-spacing:.04em;
-    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-    box-shadow:0 8px 22px rgba(0,0,0,.5)}
+  .ad-toggle{position:absolute;left:10px;bottom:10px;z-index:6;height:30px;
+    display:inline-flex;align-items:center;gap:5px;
+    padding:0 11px;border-radius:999px;cursor:pointer;
+    background:rgba(4,6,10,.55);border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.92);
+    font-size:12px;font-weight:800;letter-spacing:.14em;line-height:1;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);
+    transition:border-color .25s ease,color .25s ease,background .25s ease}
+  /* invisible halo keeps the tap target comfortable while the
+     capsule itself stays small on the artwork */
+  .ad-toggle::after{content:"";position:absolute;inset:-7px;border-radius:999px}
+  .ad-toggle .ad-dot{width:6px;height:6px;border-radius:50%;flex:none;
+    background:var(--amber);box-shadow:0 0 7px rgba(255,176,32,.8)}
+  .ad-toggle .ad-ver{font-size:9px;font-weight:700;letter-spacing:.02em;
+    color:rgba(255,255,255,.45);margin-left:1px;align-self:center}
   .ad-toggle[hidden]{display:none}
-  .ad-toggle:active{transform:scale(.96)}
-  .stage.ad-mode .ad-toggle{border-color:var(--amber);color:#ffe1a8}
+  .ad-toggle:active{transform:scale(.94)}
+  .stage.ad-mode .ad-toggle{border-color:rgba(255,176,32,.65);color:#ffe1a8;
+    background:rgba(20,14,2,.55)}
+  .stage.ad-mode .ad-toggle .ad-dot{background:#fff;box-shadow:0 0 7px rgba(255,255,255,.7)}
   .stage-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     padding:18px;text-align:center;
     background:radial-gradient(420px 260px at 50% 38%,color-mix(in srgb,var(--svc) 16%, transparent),transparent 70%)}
@@ -828,7 +839,7 @@
       </div>
       <div class="stage-badge" id="stageBadge" hidden>示範歌單</div>
       <div class="stage-badge" id="adBadge" hidden>廣告播放中 · 可略過</div>
-      <button class="ad-toggle" id="adToggle" hidden aria-pressed="false">廣告？露出略過</button>
+      <button class="ad-toggle" id="adToggle" hidden aria-pressed="false" aria-label="露出廣告畫面" title="露出廣告畫面"><span class="ad-dot" aria-hidden="true"></span><span class="ad-lab">廣告</span><span class="ad-ver">v20</span></button>
     </div>
 
     <div class="now">
@@ -882,7 +893,7 @@
       <div class="saved-title">我的歌單</div>
       <div id="savedList"></div>
       <p class="note">貼一次就記住，下次打開直接播；歌單存在這台裝置的瀏覽器裡，換裝置要重新貼。上方膠囊點 ✕ 可移除歌單，點正在播的歌單可暫停／繼續。</p>
-      <p class="note">版本 v19 · 廣告露出置中修正</p>
+      <p class="note">版本 v20 · 廣告按鈕小膠囊</p>
     </div>
   </section>
 </main>
@@ -1792,7 +1803,7 @@ function onYtError(e){
    Playlist ids are cached in memory and on the saved item, so a
    pre-roll ad on the next session is still recognisable before
    getPlaylist() answers. And because no inference is certain, the
-   stage carries a manual "廣告？露出略過" button: hearing an ad
+   stage carries a manual 「廣告」 capsule: hearing an ad
    always gets the driver to the skip button in one tap, including
    in the bare-embed fallback where there is no API at all. A
    manual reveal latches until tapped back, unless detection did
@@ -1806,12 +1817,17 @@ var ytLastIndex=-1,ytQueueEnded=false;
 function paintAdToggle(){
   var b=$("adToggle");if(!b)return;
   b.hidden=!(curSvc&&curSvc.id==="ytmusic"&&curItem);
-  /* v19 marker rides on the revealed-state label: it is on screen
-     exactly while the driver is testing the ad reveal, so a
-     screenshot proves whether the phone runs this build or a
-     cached older one (the landscape fix before this one may never
-     have reached the home-screen app). */
-  b.textContent=ytAdMode?"回到封面 · v19":"廣告？露出略過";
+  /* Small capsule (v20): cover mode offers 「廣告」 (reveal the
+     player so the skip button can be tapped), revealed mode
+     offers 「封面」 (back to the artwork). The tiny v20 marker
+     rides along in both states, so a screenshot proves whether
+     the phone runs this build or a cached older one. */
+  var lab=b.querySelector(".ad-lab");
+  if(lab)lab.textContent=ytAdMode?"封面":"廣告";
+  else b.textContent=ytAdMode?"封面":"廣告";
+  var desc=ytAdMode?"回到封面":"露出廣告畫面";
+  b.setAttribute("aria-label",desc);
+  b.setAttribute("title",desc);
   b.setAttribute("aria-pressed",ytAdMode?"true":"false");
 }
 /* Scale the revealed picture to the largest centred 16:9 box inside
