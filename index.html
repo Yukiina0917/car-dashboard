@@ -4,6 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
+<!-- Solid colour matching the page background, so the phone status bar
+     meets the page with a sharp edge — no translucent/blurred band. -->
+<meta name="theme-color" content="#04060a" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <link rel="icon" href="data:," />
 <title>車用儀表板</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,12 +23,13 @@
     --cyan:#22d3ee; --cyan2:#38bdf8; --red:#ff2d3f; --amber:#ffb020; --green:#2ee66b;
     --svc:#ff2d3f;
   }
-  html,body{height:100%}
+  /* Solid background edge to edge: no glow/gradient at the top (or
+     bottom) edge, so the strip between the status bar and the panels
+     is the same flat colour as the status bar — crisp, not blurred. */
+  html{height:100%;background:#04060a}
   body{
-    margin:0;background:
-      radial-gradient(1100px 520px at 18% -10%, rgba(34,211,238,.14), transparent 60%),
-      radial-gradient(900px 500px at 95% 110%, rgba(255,45,63,.10), transparent 60%),
-      var(--bg);
+    height:100%;
+    margin:0;background:var(--bg);
     color:var(--ink);
     font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
     overflow:hidden;
@@ -34,6 +41,7 @@
   /* ---------- layout ---------- */
   .dash{
     height:100dvh;display:grid;grid-template-columns:1.08fr .92fr;gap:10px;
+    background:var(--bg);
     padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px))
             calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))
             calc(12px + env(safe-area-inset-left,0px));
@@ -114,10 +122,10 @@
   .limit-menu .chip{min-width:44px;min-height:40px;padding:6px 8px}
 
   /* ---------- music (car player) ---------- */
+  /* Same flat panel background as the speed side — no coloured glow
+     bleeding into the panel's top edge. */
   .music-panel{
-    background:
-      radial-gradient(620px 320px at 88% -12%, color-mix(in srgb,var(--svc) 20%, transparent), transparent 62%),
-      linear-gradient(160deg,var(--panel2),var(--panel) 55%);
+    background:linear-gradient(160deg,var(--panel2),var(--panel) 55%);
   }
   /* One row: platform picker + playlist name(s) + 換歌單. The picker is
      collapsed to a single button showing the current platform's logo;
