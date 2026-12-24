@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>車用儀表板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#04060a; --panel:#0a0e16; --panel2:#0d1320; --line:#1c2740;
+    --ink:#eef4ff; --muted:#8fa3c4; --dim:#5c6f8f;
+    --cyan:#22d3ee; --cyan2:#38bdf8; --red:#ff2d3f; --amber:#ffb020; --green:#2ee66b;
+    --svc:#ff2d3f;
+  }
+  html,body{height:100%}
+  body{
+    margin:0;background:
+      radial-gradient(1100px 520px at 18% -10%, rgba(34,211,238,.14), transparent 60%),
+      radial-gradient(900px 500px at 95% 110%, rgba(255,45,63,.10), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    overflow:hidden;
+  }
+  button,a.btn,input{font:inherit}
+  button{cursor:pointer}
+  .num{font-family:"Chakra Petch","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+
+  /* ---------- layout ---------- */
+  .dash{
+    height:100dvh;display:grid;grid-template-columns:1.08fr .92fr;gap:10px;
+    padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px))
+            calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))
+            calc(12px + env(safe-area-inset-left,0px));
+  }
+  .panel{
+    background:linear-gradient(160deg,var(--panel2),var(--panel) 55%);
+    border:1px solid var(--line);border-radius:22px;min-height:0;min-width:0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 18px 40px rgba(0,0,0,.45);
+    display:flex;flex-direction:column;overflow:hidden;position:relative;
+  }
+  .panel::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background:repeating-linear-gradient(45deg,rgba(255,255,255,.015) 0 2px,transparent 2px 6px)}
+  .panel>*{position:relative;z-index:1}
+
+  /* ---------- top strip (left) ---------- */
+  .strip{display:flex;align-items:center;gap:8px;padding:10px 14px 0;flex-wrap:wrap}
+  .clock{font-size:clamp(18px,3.4vh,26px);font-weight:700;letter-spacing:.06em}
+  .clock small{color:var(--muted);font-size:.55em;font-weight:500;margin-left:6px;letter-spacing:.12em}
+  .spacer{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 11px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
+    font-size:12.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+  .pill.on{color:#b7f7cd;border-color:rgba(46,230,107,.45)} .pill.on .dot{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .pill.warn{color:#ffe1a8;border-color:rgba(255,176,32,.5)} .pill.warn .dot{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  .pill.err{color:#ffc4ca;border-color:rgba(255,45,63,.55)} .pill.err .dot{background:var(--red);box-shadow:0 0 10px var(--red)}
+  .iconbtn{min-width:40px;min-height:40px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--ink);font-weight:700;font-size:13px}
+  .iconbtn:active{transform:scale(.96)}
+  .iconbtn[aria-pressed="true"]{border-color:var(--cyan);color:var(--cyan)}
+
+  /* ---------- gauge ---------- */
+  .gauge-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:2px 8px}
+  .gauge{position:relative;height:min(100%,58vh);aspect-ratio:1;max-width:100%}
+  .gauge svg{width:100%;height:100%;display:block;overflow:visible}
+  .gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+  .speed{font-size:clamp(64px,17vh,132px);line-height:.92;font-weight:700;letter-spacing:-.01em;
+    text-shadow:0 0 34px rgba(34,211,238,.35)}
+  .speed.over{color:#ff5b68;text-shadow:0 0 38px rgba(255,45,63,.65)}
+  .unit{color:var(--cyan);font-weight:700;letter-spacing:.34em;font-size:clamp(12px,2.2vh,16px);margin-top:2px;padding-left:.34em}
+  .heading{margin-top:8px;color:var(--muted);font-size:clamp(13px,2.4vh,17px);font-weight:700;letter-spacing:.08em}
+  .heading b{color:var(--ink)}
+  .over-banner{position:absolute;top:6%;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;
+    font-weight:900;letter-spacing:.3em;padding:5px 14px 5px calc(14px + .3em);border-radius:8px;font-size:15px;
+    box-shadow:0 0 26px rgba(255,45,63,.7);display:none}
+  .over-banner.show{display:block;animation:blink 1s steps(2,start) infinite}
+  @keyframes blink{50%{opacity:.35}}
+
+  .startbox{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    background:rgba(4,6,10,.55);backdrop-filter:blur(3px);border-radius:50%;text-align:center;padding:12%}
+  .startbox p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.55}
+  .bigstart{min-height:56px;padding:12px 30px;border:none;border-radius:16px;font-size:19px;font-weight:900;letter-spacing:.14em;
+    color:#03222b;background:linear-gradient(135deg,#67e8f9,var(--cyan) 45%,var(--cyan2));
+    box-shadow:0 0 30px rgba(34,211,238,.45)}
+  .bigstart:active{transform:scale(.97)}
+  .ghost{min-height:44px;padding:8px 18px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--ink);font-weight:700;font-size:14px}
+
+  /* ---------- stats + limit ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 14px}
+  .stat{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:7px 10px 8px;text-align:center}
+  .stat .k{color:var(--dim);font-size:11px;font-weight:700;letter-spacing:.22em;padding-left:.22em}
+  .stat .v{font-size:clamp(17px,3.6vh,24px);font-weight:700;line-height:1.15}
+  .stat .v small{font-size:.52em;color:var(--muted);font-weight:500;margin-left:2px}
+  .limitrow{display:flex;align-items:center;gap:6px;padding:9px 14px 12px;flex-wrap:wrap}
+  .limitrow .lab{color:var(--dim);font-size:12px;font-weight:700;letter-spacing:.14em;margin-right:2px}
+  .chip{min-height:38px;min-width:46px;padding:6px 10px;border-radius:11px;border:1px solid var(--line);
+    background:rgba(255,255,255,.03);color:var(--muted);font-weight:700;font-size:14px}
+  .chip[aria-pressed="true"]{background:rgba(255,45,63,.16);border-color:var(--red);color:#ffb3ba}
+  .chip.reset{margin-left:auto;color:var(--ink)}
+
+  /* ---------- music ---------- */
+  .music-head{display:flex;align-items:baseline;gap:10px;padding:12px 16px 8px}
+  .music-head h1{margin:0;font-size:clamp(19px,3.6vh,25px);font-weight:900;letter-spacing:.1em}
+  .music-head span{color:var(--dim);font-size:12.5px;font-weight:700;letter-spacing:.14em}
+  .services{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;padding:0 14px}
+  .svc{min-height:58px;border-radius:15px;border:1px solid var(--line);background:rgba(255,255,255,.03);
+    color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:7px 2px;font-size:11.5px;font-weight:700;line-height:1.15;text-align:center}
+  .svc .glyph{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+  .svc .glyph svg{width:15px;height:15px;fill:currentColor}
+  .svc[aria-pressed="true"]{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 16%, transparent);
+    box-shadow:0 0 18px color-mix(in srgb,var(--c) 35%, transparent)}
+  .svc:active{transform:scale(.96)}
+
+  .loadrow{display:flex;gap:8px;padding:10px 14px 0}
+  .loadrow input{flex:1;min-width:0;min-height:48px;border-radius:13px;border:1px solid var(--line);
+    background:rgba(0,0,0,.35);color:var(--ink);padding:10px 14px;font-size:15px;outline:none}
+  .loadrow input:focus{border-color:var(--svc)}
+  .loadrow input::placeholder{color:var(--dim)}
+  .loadbtn{min-height:48px;padding:10px 18px;border:none;border-radius:13px;font-weight:900;font-size:15px;
+    color:#fff;background:var(--svc);box-shadow:0 6px 20px color-mix(in srgb,var(--svc) 45%, transparent);white-space:nowrap}
+  .loadbtn:active{transform:scale(.96)}
+  .hint{padding:7px 16px 0;color:var(--dim);font-size:12.5px;line-height:1.5;min-height:19px}
+  .hint.err{color:#ff8f99}
+
+  .stage{flex:1;min-height:0;margin:10px 14px 0;border-radius:16px;border:1px solid var(--line);
+    background:rgba(0,0,0,.4);overflow:hidden;position:relative}
+  .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .stage-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center}
+  .disc{width:min(120px,22vh);aspect-ratio:1;border-radius:50%;flex:none;position:relative;
+    background:repeating-radial-gradient(circle,#141b2b 0 3px,#0a0f1a 3px 6px);
+    border:1px solid var(--line);box-shadow:0 14px 34px rgba(0,0,0,.6),0 0 30px color-mix(in srgb,var(--svc) 25%, transparent);
+    animation:spin 9s linear infinite}
+  .disc::after{content:"";position:absolute;inset:34%;border-radius:50%;background:var(--svc)}
+  .disc::before{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#04060a;z-index:1}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .stage-empty h2{margin:0;font-size:clamp(17px,3.2vh,22px);font-weight:900;letter-spacing:.06em}
+  .stage-empty p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.65;max-width:34em}
+  .stage-empty p b{color:var(--ink)}
+
+  .music-actions{display:flex;gap:8px;padding:10px 14px 12px}
+  .openapp{flex:1;min-height:54px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:15px;
+    text-decoration:none;font-weight:900;font-size:16.5px;letter-spacing:.05em;color:#fff;background:var(--svc);
+    box-shadow:0 8px 24px color-mix(in srgb,var(--svc) 40%, transparent)}
+  .openapp:active{transform:scale(.98)}
+  .clearbtn{min-height:54px;padding:10px 16px;border-radius:15px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--muted);font-weight:700}
+  .clearbtn[hidden]{display:none}
+
+  .rotate-hint{display:none}
+
+  /* ---------- portrait / narrow ---------- */
+  @media (orientation:portrait){
+    body{overflow:auto}
+    .dash{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto auto}
+    .gauge{height:min(46vh,92vw)}
+    .stage{min-height:300px}
+    .rotate-hint{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+      min-height:52px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(34,211,238,.5);
+      color:#a5f3fc;font-weight:700;font-size:15.5px;background:rgba(34,211,238,.07);text-align:center}
+    .rotate-hint:active{transform:scale(.98)}
+    .dash{gap:10px}
+    .rotate-hint{order:-1}
+  }
+  @media (max-width:760px) and (orientation:landscape){
+    .services{grid-template-columns:repeat(5,1fr)}
+    .svc{font-size:10.5px;min-height:52px}
+    .stats{gap:6px}
+    .stat{padding:5px 4px 6px}
+  }
+  /* phone landscape: short height */
+  @media (orientation:landscape) and (max-height:520px){
+    .disc{display:none}
+    .stage-empty{gap:6px;padding:10px}
+    .stage-empty p{font-size:12.5px;line-height:1.5}
+    .hint{min-height:0;padding-top:5px}
+    .music-head{padding-top:9px}
+    .svc{min-height:50px}
+    .loadrow input,.loadbtn{min-height:44px}
+    .openapp,.clearbtn{min-height:48px}
+    .strip{padding-top:8px;flex-wrap:nowrap}
+    .pill{font-size:11.5px;padding:3px 8px}
+    .iconbtn{padding:6px 8px;min-width:36px;white-space:nowrap}
+    .limitrow{padding-bottom:9px}
+  }
+  /* ---------- forced landscape: rotate whole dash inside a portrait frame ---------- */
+  body.rot-cw,body.rot-ccw{overflow:hidden}
+  body.rot-cw .dash,body.rot-ccw .dash{
+    position:fixed;top:0;left:0;width:100dvh;height:100dvw;min-height:0;
+    grid-template-columns:1.08fr .92fr;grid-template-rows:1fr;
+    transform-origin:top left;
+  }
+  body.rot-cw .dash{transform:rotate(90deg) translateY(-100%)}
+  body.rot-ccw .dash{transform:rotate(-90deg) translateX(-100%)}
+  body.rot-cw .rotate-hint,body.rot-ccw .rotate-hint{display:none}
+  body.rot-cw .gauge,body.rot-ccw .gauge{height:min(100%,58vw)}
+  body.rot-cw .stage,body.rot-ccw .stage{min-height:0}
+  body.rot-cw .disc,body.rot-ccw .disc{display:none}
+  body.rot-cw .speed,body.rot-ccw .speed{font-size:clamp(56px,17vw,110px)}
+  body.rot-cw .unit,body.rot-ccw .unit{font-size:clamp(11px,2.2vw,15px)}
+  body.rot-cw .heading,body.rot-ccw .heading{font-size:clamp(12px,2.4vw,16px)}
+  body.rot-cw .clock,body.rot-ccw .clock{font-size:clamp(16px,3.4vw,24px)}
+  body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:clamp(15px,3.6vw,22px)}
+  body.rot-cw .music-head h1,body.rot-ccw .music-head h1{font-size:clamp(17px,3.6vw,24px)}
+  body.rot-cw .music-head,body.rot-ccw .music-head{padding-top:9px}
+  body.rot-cw .svc,body.rot-ccw .svc{min-height:50px}
+  body.rot-cw .loadrow input,body.rot-ccw .loadrow input,
+  body.rot-cw .loadbtn,body.rot-ccw .loadbtn{min-height:44px}
+  body.rot-cw .openapp,body.rot-ccw .openapp,
+  body.rot-cw .clearbtn,body.rot-ccw .clearbtn{min-height:48px}
+  body.rot-cw .strip,body.rot-ccw .strip{padding-top:8px;flex-wrap:nowrap}
+  body.rot-cw .pill,body.rot-ccw .pill{font-size:11.5px;padding:3px 8px}
+  body.rot-cw .iconbtn,body.rot-ccw .iconbtn{padding:6px 8px;min-width:36px;white-space:nowrap}
+  body.rot-cw .limitrow,body.rot-ccw .limitrow{padding-bottom:9px}
+  body.rot-cw .hint,body.rot-ccw .hint{min-height:0;padding-top:5px}
+  body.rot-cw .stage-empty,body.rot-ccw .stage-empty{gap:6px;padding:10px}
+  body.rot-cw .stage-empty p,body.rot-ccw .stage-empty p{font-size:12.5px;line-height:1.5}
+  body.rot-cw .startbox p,body.rot-ccw .startbox p{display:none}
+  body.rot-cw .bigstart,body.rot-ccw .bigstart{min-height:48px;padding:10px 22px;font-size:17px}
+  @media (prefers-reduced-motion:reduce){
+    .disc,.over-banner.show{animation:none}
+  }
+</style>
+</head>
+<body>
+<main class="dash">
+  <button class="rotate-hint" id="rotateHint">⟳ 點我打橫顯示，儀表板左右展開成車用模式</button>
+
+  <!-- ===== LEFT : SPEED ===== -->
+  <section class="panel" aria-label="時速儀表">
+    <div class="strip">
+      <div class="clock num"><span id="clock">--:--</span><small id="dateLab"></small></div>
+      <div class="spacer"></div>
+      <span class="pill" id="gpsPill"><span class="dot"></span><span id="gpsText">GPS 未啟動</span></span>
+      <button class="iconbtn" id="unitBtn" aria-pressed="false" title="切換單位">km/h</button>
+      <button class="iconbtn" id="rotateBtn" aria-pressed="false" title="打橫顯示">⟳ 打橫</button>
+      <button class="iconbtn" id="fsBtn" title="全螢幕">⛶</button>
+    </div>
+
+    <div class="gauge-wrap">
+      <div class="gauge" id="gaugeBox">
+        <svg id="gaugeSvg" viewBox="0 0 400 400" role="img" aria-label="時速錶"></svg>
+        <div class="over-banner" id="overBanner">超速警告</div>
+        <div class="gauge-center">
+          <div class="speed num" id="speedNum">0</div>
+          <div class="unit num" id="unitLab">KM/H</div>
+          <div class="heading" id="headingLab">方向 <b>--</b></div>
+        </div>
+        <div class="startbox" id="startBox">
+          <button class="bigstart" id="startBtn">啟動 GPS</button>
+          <p>允許定位後，時速會即時顯示<br>螢幕會保持常亮</p>
+          <button class="ghost" id="demoBtn">先看示範模式</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">里程</div><div class="v num"><span id="stDist">0.0</span><small>km</small></div></div>
+      <div class="stat"><div class="k">平均</div><div class="v num"><span id="stAvg">0</span><small id="stAvgU">km/h</small></div></div>
+      <div class="stat"><div class="k">最高</div><div class="v num"><span id="stMax">0</span><small id="stMaxU">km/h</small></div></div>
+      <div class="stat"><div class="k">時間</div><div class="v num" id="stTime">00:00</div></div>
+    </div>
+
+    <div class="limitrow" id="limitRow">
+      <span class="lab">速限提醒</span>
+      <!-- chips injected -->
+      <button class="chip reset" id="resetBtn">里程歸零</button>
+    </div>
+  </section>
+
+  <!-- ===== RIGHT : MUSIC ===== -->
+  <section class="panel" aria-label="音樂播放">
+    <div class="music-head"><h1>音樂</h1><span>選擇你用的服務</span></div>
+    <div class="services" id="services"></div>
+
+    <div class="loadrow">
+      <input id="linkInput" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+             placeholder="貼上歌單 / 專輯 / 歌曲連結" aria-label="音樂連結">
+      <button class="loadbtn" id="loadBtn">載入播放</button>
+    </div>
+    <div class="hint" id="hint"></div>
+
+    <div class="stage" id="stage">
+      <div class="stage-empty" id="stageEmpty">
+        <div class="disc" aria-hidden="true"></div>
+        <h2 id="emptyTitle">YouTube Music</h2>
+        <p id="emptyText"></p>
+      </div>
+    </div>
+
+    <div class="music-actions">
+      <button class="openapp" id="pasteBtn">貼上連結並在此播放</button>
+      <button class="clearbtn" id="clearBtn" hidden>清除播放器</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
+
+/* ================= clock ================= */
+function tickClock(){
+  var d=new Date(),p=function(n){return (n<10?"0":"")+n};
+  $("clock").textContent=p(d.getHours())+":"+p(d.getMinutes());
+  var wk=["日","一","二","三","四","五","六"][d.getDay()];
+  $("dateLab").textContent=(d.getMonth()+1)+"/"+d.getDate()+" 週"+wk;
+}
+tickClock(); setInterval(tickClock,5000);
+
+/* ================= gauge ================= */
+var state={
+  unit:"kmh",            // kmh | mph
+  limitKmh:60,
+  targetKmh:0, shownKmh:0,
+  mode:"idle",           // idle | gps | demo
+  distM:0, maxKmh:0, startTs:null, elapsedBase:0,
+  heading:null, accuracy:null
+};
+function maxVal(){return state.unit==="kmh"?240:160}
+function toDisp(kmh){return state.unit==="kmh"?kmh:kmh*0.621371}
+function polar(cx,cy,r,frac){
+  var a=(135+270*frac)*Math.PI/180;
+  return [cx+r*Math.cos(a), cy+r*Math.sin(a)];
+}
+function arcPath(cx,cy,r,f0,f1){
+  var p0=polar(cx,cy,r,f0),p1=polar(cx,cy,r,f1);
+  var large=(f1-f0)*270>180?1:0;
+  return "M"+p0[0].toFixed(1)+" "+p0[1].toFixed(1)+" A"+r+" "+r+" 0 "+large+" 1 "+p1[0].toFixed(1)+" "+p1[1].toFixed(1);
+}
+var SVGNS="http://www.w3.org/2000/svg";
+function el(name,attrs,parent){
+  var e=document.createElementNS(SVGNS,name);
+  for(var k in attrs)e.setAttribute(k,attrs[k]);
+  if(parent)parent.appendChild(e);
+  return e;
+}
+var arcProg,needle,arcGlow;
+function buildGauge(){
+  var svg=$("gaugeSvg"); svg.innerHTML="";
+  var defs=el("defs",{},svg);
+  var grad=el("linearGradient",{id:"arcGrad",x1:"0%",y1:"100%",x2:"100%",y2:"0%"},defs);
+  el("stop",{offset:"0%","stop-color":"#0ea5e9"},grad);
+  el("stop",{offset:"55%","stop-color":"#22d3ee"},grad);
+  el("stop",{offset:"100%","stop-color":"#a5f3fc"},grad);
+  var cx=200,cy=200,R=162,max=maxVal();
+  // outer ring + track
+  el("circle",{cx:cx,cy:cy,r:188,fill:"none",stroke:"#16203a","stroke-width":1.5},svg);
+  el("path",{d:arcPath(cx,cy,R,0,1),fill:"none",stroke:"#1b2742","stroke-width":15,"stroke-linecap":"round"},svg);
+  // red zone (top 18%)
+  el("path",{d:arcPath(cx,cy,R,0.82,1),fill:"none",stroke:"rgba(255,45,63,.55)","stroke-width":15},svg);
+  // ticks
+  var major=state.unit==="kmh"?20:20, minor=state.unit==="kmh"?10:10;
+  for(var v=0;v<=max;v+=minor){
+    var f=v/max,isMaj=v%major===0;
+    var p0=polar(cx,cy,R-16,f),p1=polar(cx,cy,R-(isMaj?34:26),f);
+    el("line",{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],
+      stroke:isMaj?"#c7d6f2":"#43557a","stroke-width":isMaj?3:1.6,"stroke-linecap":"round"},svg);
+    if(isMaj){
+      var pt=polar(cx,cy,R-52,f);
+      var t=el("text",{x:pt[0],y:pt[1]+6,"text-anchor":"middle",fill:"#8fa3c4",
+        "font-size":19,"font-weight":700,"font-family":"'Chakra Petch',sans-serif"},svg);
+      t.textContent=v;
+    }
+  }
+  arcGlow=el("path",{d:"",fill:"none",stroke:"rgba(34,211,238,.35)","stroke-width":26,"stroke-linecap":"round"},svg);
+  arcProg=el("path",{d:"",fill:"none",stroke:"url(#arcGrad)","stroke-width":15,"stroke-linecap":"round"},svg);
+  needle=el("g",{},svg);
+  el("polygon",{points:"196,214 204,214 201.6,66 198.4,66",fill:"#ff2d3f"},needle);
+  el("circle",{cx:cx,cy:cy,r:15,fill:"#0d1320",stroke:"#2b3c63","stroke-width":2.5},svg);
+  el("circle",{cx:cx,cy:cy,r:5,fill:"#22d3ee"},svg);
+}
+buildGauge();
+
+var DIRS=["北","東北","東","東南","南","西南","西","西北"];
+function render(){
+  var kmh=state.shownKmh, disp=toDisp(kmh), max=maxVal();
+  var f=clamp(disp/max,0,1);
+  var d=f>0.001?arcPath(200,200,162,0,f):"";
+  arcProg.setAttribute("d",d); arcGlow.setAttribute("d",d);
+  var over=kmh>state.limitKmh && state.mode!=="idle";
+  arcProg.setAttribute("stroke",over?"#ff2d3f":"url(#arcGrad)");
+  arcGlow.setAttribute("stroke",over?"rgba(255,45,63,.4)":"rgba(34,211,238,.35)");
+  needle.setAttribute("transform","rotate("+(-135+270*f)+" 200 200)");
+  var num=$("speedNum");
+  num.textContent=Math.round(disp);
+  num.className="speed num"+(over?" over":"");
+  $("overBanner").className="over-banner"+(over?" show":"");
+  if(state.heading==null){$("headingLab").innerHTML="方向 <b>--</b>";}
+  else{
+    var h=((state.heading%360)+360)%360;
+    $("headingLab").innerHTML="方向 <b>"+DIRS[Math.round(h/45)%8]+"</b> "+Math.round(h)+"°";
+  }
+  // stats
+  var elapsed=state.elapsedBase+(state.startTs?(Date.now()-state.startTs)/1000:0);
+  var avgKmh=elapsed>5?(state.distM/1000)/(elapsed/3600):0;
+  $("stDist").textContent=(state.distM/1000).toFixed(1);
+  $("stAvg").textContent=Math.round(toDisp(avgKmh));
+  $("stMax").textContent=Math.round(toDisp(state.maxKmh));
+  var mm=Math.floor(elapsed/60),ss=Math.floor(elapsed%60);
+  $("stTime").textContent=(mm<10?"0":"")+mm+":"+(ss<10?"0":"")+ss;
+}
+(function loop(){
+  state.shownKmh+=(state.targetKmh-state.shownKmh)*0.12;
+  if(Math.abs(state.targetKmh-state.shownKmh)<0.05)state.shownKmh=state.targetKmh;
+  render();
+  requestAnimationFrame(loop);
+})();
+
+/* unit toggle */
+$("unitBtn").addEventListener("click",function(){
+  state.unit=state.unit==="kmh"?"mph":"kmh";
+  this.textContent=state.unit==="kmh"?"km/h":"mph";
+  this.setAttribute("aria-pressed",state.unit==="mph"?"true":"false");
+  $("unitLab").textContent=state.unit==="kmh"?"KM/H":"MPH";
+  $("stAvgU").textContent=$("stMaxU").textContent=state.unit==="kmh"?"km/h":"mph";
+  buildGauge();
+});
+
+/* speed limit chips */
+[40,50,60,80,100,110].forEach(function(v){
+  var b=document.createElement("button");
+  b.className="chip num"; b.textContent=v;
+  b.setAttribute("aria-pressed",v===state.limitKmh?"true":"false");
+  b.addEventListener("click",function(){
+    state.limitKmh=v;
+    Array.prototype.forEach.call(document.querySelectorAll("#limitRow .chip:not(.reset)"),function(c){
+      c.setAttribute("aria-pressed",c===b?"true":"false");
+    });
+  });
+  $("limitRow").insertBefore(b,$("resetBtn"));
+});
+$("resetBtn").addEventListener("click",function(){
+  state.distM=0; state.maxKmh=0; state.elapsedBase=0;
+  if(state.startTs)state.startTs=Date.now();
+});
+
+/* fullscreen */
+$("fsBtn").addEventListener("click",function(){
+  try{
+    if(document.fullscreenElement){document.exitFullscreen();return;}
+    var el=document.documentElement;
+    if(el.requestFullscreen){
+      var pr=el.requestFullscreen();
+      if(pr&&pr.then)pr.then(function(){
+        if(screen.orientation&&screen.orientation.lock)
+          screen.orientation.lock("landscape").catch(function(){});
+      }).catch(function(){});
+    }
+  }catch(e){}
+});
+
+/* forced landscape: rotate the whole dashboard inside a portrait frame
+   (the Muse space view may not follow the phone's orientation) */
+var rotState=0; /* 0 = normal, 1 = clockwise, -1 = counter-clockwise */
+function setRot(n){
+  rotState=n;
+  document.body.classList.toggle("rot-cw",n===1);
+  document.body.classList.toggle("rot-ccw",n===-1);
+  var b=$("rotateBtn");
+  b.textContent=n===0?"⟳ 打橫":(n===1?"⟳ 反向":"⟳ 直式");
+  b.setAttribute("aria-pressed",n!==0?"true":"false");
+}
+$("rotateBtn").addEventListener("click",function(){
+  setRot(rotState===0?1:(rotState===1?-1:0));
+});
+$("rotateHint").addEventListener("click",function(){setRot(1);});
+if(window.matchMedia){
+  var mq=window.matchMedia("(orientation:landscape)");
+  var onMq=function(e){if(e.matches&&rotState!==0)setRot(0);};
+  if(mq.addEventListener)mq.addEventListener("change",onMq);
+}
+
+/* ================= GPS ================= */
+var watchId=null,lastPos=null,wakeLock=null;
+function setPill(cls,text){
+  $("gpsPill").className="pill"+(cls?" "+cls:"");
+  $("gpsText").textContent=text;
+}
+function requestWake(){
+  if(!("wakeLock" in navigator))return;
+  navigator.wakeLock.request("screen").then(function(w){wakeLock=w;}).catch(function(){});
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible"&&state.mode!=="idle")requestWake();
+});
+function haversine(a,b){
+  var R=6371000,toRad=Math.PI/180;
+  var dLat=(b.lat-a.lat)*toRad,dLon=(b.lon-a.lon)*toRad;
+  var s=Math.sin(dLat/2)*Math.sin(dLat/2)+
+        Math.cos(a.lat*toRad)*Math.cos(b.lat*toRad)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function onPos(pos){
+  var c=pos.coords,now=pos.timestamp||Date.now();
+  state.accuracy=c.accuracy;
+  setPill("on","GPS 已定位 ±"+Math.round(c.accuracy)+"m");
+  var kmh=null;
+  if(c.speed!=null&&isFinite(c.speed)&&c.speed>=0)kmh=c.speed*3.6;
+  var cur={lat:c.latitude,lon:c.longitude,t:now};
+  if(lastPos){
+    var dt=(now-lastPos.t)/1000,dist=haversine(lastPos,cur);
+    if(kmh==null&&dt>0.5&&dt<30)kmh=(dist/dt)*3.6;
+    // accumulate distance, filtering GPS jitter
+    if(c.accuracy<=60&&dist>3&&dist<600&&dt>0&&dt<60)state.distM+=dist;
+    if(c.heading==null&&dist>8&&dt>0){
+      var y=Math.sin((cur.lon-lastPos.lon)*Math.PI/180)*Math.cos(cur.lat*Math.PI/180);
+      var x=Math.cos(lastPos.lat*Math.PI/180)*Math.sin(cur.lat*Math.PI/180)-
+            Math.sin(lastPos.lat*Math.PI/180)*Math.cos(cur.lat*Math.PI/180)*
+            Math.cos((cur.lon-lastPos.lon)*Math.PI/180);
+      state.heading=(Math.atan2(y,x)*180/Math.PI+360)%360;
+    }
+  }
+  if(c.heading!=null&&isFinite(c.heading))state.heading=c.heading;
+  lastPos=cur;
+  if(kmh!=null){
+    if(kmh<1.5)kmh=0;                       // standstill jitter
+    state.targetKmh=clamp(kmh,0,300);
+    if(state.targetKmh>state.maxKmh)state.maxKmh=state.targetKmh;
+  }
+}
+function onErr(err){
+  if(err.code===1){setPill("err","定位被拒絕");showStart("定位權限被拒絕，請到瀏覽器設定允許定位後再試。");}
+  else if(err.code===2){setPill("warn","GPS 訊號弱…");}
+  else{setPill("warn","定位逾時，重試中…");}
+}
+function showStart(msg){
+  state.mode="idle"; state.targetKmh=0; state.startTs=null;
+  var box=$("startBox"); box.style.display="flex";
+  if(msg)box.querySelector("p").textContent=msg;
+}
+function beginTrip(){
+  if(!state.startTs)state.startTs=Date.now();
+  $("startBox").style.display="none";
+  requestWake();
+}
+$("startBtn").addEventListener("click",function(){
+  if(!("geolocation" in navigator)){
+    setPill("err","此裝置不支援定位");
+    showStart("這台裝置或瀏覽器不支援 GPS 定位，可以先用示範模式看效果。");
+    return;
+  }
+  stopDemo();
+  state.mode="gps"; lastPos=null;
+  setPill("warn","GPS 定位中…");
+  beginTrip();
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  watchId=navigator.geolocation.watchPosition(onPos,onErr,{
+    enableHighAccuracy:true,maximumAge:1000,timeout:20000
+  });
+});
+
+/* ================= demo mode ================= */
+var demoTimer=null,demoT=0;
+function stopDemo(){
+  if(demoTimer){clearInterval(demoTimer);demoTimer=null;}
+}
+$("demoBtn").addEventListener("click",function(){
+  if(watchId!=null&&"geolocation" in navigator){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  state.mode="demo"; demoT=0;
+  setPill("warn","示範模式（非真實車速）");
+  beginTrip();
+  stopDemo();
+  demoTimer=setInterval(function(){
+    demoT+=0.5;
+    // accelerate, cruise, slow for a corner, speed up again
+    var base=62+48*Math.sin(demoT/9)+14*Math.sin(demoT/2.7);
+    state.targetKmh=clamp(base+(Math.random()*4-2),0,150);
+    if(state.targetKmh>state.maxKmh)state.maxKmh=state.targetKmh;
+    state.distM+=state.targetKmh/3.6*0.5;
+    state.heading=(state.heading==null?20:state.heading+Math.sin(demoT/6)*2.2+360)%360;
+  },500);
+});
+
+/* ================= music ================= */
+var PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+var SERVICES=[
+  {id:"ytmusic",name:"YouTube Music",short:"YT Music",color:"#ff2d3f",
+   open:"https://music.youtube.com/",
+   hint:"在 YouTube Music / YouTube 開啟歌單或歌曲 → 分享 → 複製連結，貼上來就能在這裡播放。",
+   placeholder:"貼上 YouTube Music 歌單或歌曲連結"},
+  {id:"spotify",name:"Spotify",short:"Spotify",color:"#1db954",
+   open:"https://open.spotify.com/",
+   hint:"在 Spotify 開啟歌單、專輯或歌曲 → 分享 → 複製連結，貼上來就能在這裡播放。",
+   placeholder:"貼上 Spotify 歌單 / 專輯 / 歌曲連結"},
+  {id:"apple",name:"Apple Music",short:"Apple Music",color:"#fa2c55",
+   open:"https://music.apple.com/",
+   hint:"在 Apple Music 開啟歌單或專輯 → 分享 → 複製連結，貼上來就能在這裡播放。",
+   placeholder:"貼上 Apple Music 歌單或專輯連結"},
+  {id:"kkbox",name:"KKBOX",short:"KKBOX",color:"#00c8e0",
+   open:"https://kkbox.com",
+   hint:"在 KKBOX 開啟歌單 → 分享 → 複製連結，貼上來就能在這裡播放。",
+   placeholder:"貼上 KKBOX 歌單連結"},
+  {id:"other",name:"其他服務",short:"其他",color:"#8b5cf6",
+   open:null,
+   hint:"貼上任何音樂服務的分享連結，我們會試著直接嵌入在這個畫面播放；若該服務不允許嵌入，播放器會顯示無法播放。",
+   placeholder:"貼上其他音樂服務的連結"}
+];
+var curSvc=SERVICES[0],loadedSvc=null;
+var svcBox=$("services");
+SERVICES.forEach(function(s){
+  var b=document.createElement("button");
+  b.className="svc"; b.style.setProperty("--c",s.color);
+  b.setAttribute("aria-pressed",s===curSvc?"true":"false");
+  b.innerHTML='<span class="glyph" style="background:'+s.color+'">'+PLAY+'</span><span>'+s.short+'</span>';
+  b.addEventListener("click",function(){selectService(s);});
+  s.btn=b; svcBox.appendChild(b);
+});
+function paintService(){
+  document.documentElement.style.setProperty("--svc",curSvc.color);
+  SERVICES.forEach(function(x){x.btn.setAttribute("aria-pressed",x===curSvc?"true":"false");});
+  $("linkInput").placeholder=curSvc.placeholder;
+  var t=$("emptyTitle"),x=$("emptyText");
+  if(t)t.textContent=curSvc.name;
+  if(x)x.innerHTML="貼上歌單連結，播放器就<b>直接出現在這個畫面</b>播放，不會跳去 "+curSvc.name+" App。";
+}
+function showEmpty(){
+  $("stage").innerHTML='<div class="stage-empty" id="stageEmpty"><div class="disc" aria-hidden="true"></div>'+
+    '<h2 id="emptyTitle"></h2><p id="emptyText"></p></div>';
+  loadedSvc=null; $("clearBtn").hidden=true;
+  paintService();
+}
+function selectService(s){
+  if(s===curSvc&&loadedSvc){paintService();return;}
+  curSvc=s;
+  if(loadedSvc&&loadedSvc!==s)showEmpty(); else paintService();
+  var hint=$("hint");
+  hint.textContent=loadedSvc?"":s.hint; hint.className="hint";
+}
+function svcForHost(host){
+  if(host.indexOf("youtube")>-1||host==="youtu.be")return SERVICES[0];
+  if(host==="open.spotify.com")return SERVICES[1];
+  if(host==="music.apple.com")return SERVICES[2];
+  if(host.indexOf("kkbox")>-1)return SERVICES[3];
+  return SERVICES[4];
+}
+function embedUrl(raw){
+  var u;
+  try{u=new URL(raw.trim());}catch(e){return null;}
+  var host=u.hostname.replace(/^www\./,""),svc=svcForHost(host),src=null;
+  if(svc.id==="ytmusic"){
+    var list=u.searchParams.get("list"),v=u.searchParams.get("v");
+    if(!v&&host==="youtu.be")v=u.pathname.slice(1);
+    if(!v){var m=u.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{6,})/);if(m)v=m[1];}
+    if(list)src="https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(list)+"&rel=0";
+    else if(v)src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(v)+"?rel=0";
+  }else if(svc.id==="spotify"){
+    var m2=u.pathname.match(/\/(playlist|album|track|artist|episode|show)\/([A-Za-z0-9]+)/);
+    if(m2)src="https://open.spotify.com/embed/"+m2[1]+"/"+m2[2]+"?utm_source=generator&theme=0";
+  }else if(svc.id==="apple"){
+    src="https://embed.music.apple.com"+u.pathname+u.search;
+  }else if(svc.id==="kkbox"){
+    var m3=u.pathname.match(/\/(playlist|album|song|artist)\/([A-Za-z0-9_-]+)/);
+    if(m3)src="https://widget.kkbox.com/v1/?id="+encodeURIComponent(m3[2])+"&type="+m3[1]+"&terr=tw&lang=tc&autoplay=false";
+  }else{
+    src=u.href; /* other services: try embedding as-is */
+  }
+  return src?{src:src,svc:svc}:null;
+}
+function mountPlayer(src,title){
+  var stage=$("stage");
+  stage.innerHTML="";
+  var f=document.createElement("iframe");
+  f.src=src; f.title=title;
+  f.allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write";
+  f.setAttribute("allowfullscreen","");
+  stage.appendChild(f);
+  $("clearBtn").hidden=false;
+}
+function loadMusic(){
+  var raw=$("linkInput").value.trim(),hint=$("hint");
+  if(!raw){hint.textContent=curSvc.hint;hint.className="hint";$("linkInput").focus();return;}
+  var r=embedUrl(raw);
+  if(!r){
+    hint.textContent="這個連結無法嵌入播放，請確認複製的是歌單／歌曲的「分享連結」。";
+    hint.className="hint err";return;
+  }
+  curSvc=r.svc; loadedSvc=r.svc;
+  mountPlayer(r.src,r.svc.name+" 播放器");
+  paintService();
+  hint.textContent="播放器已直接載入在這個畫面，點播放器裡的 \u25b6 開始播放。開車時請勿操作螢幕。";
+  hint.className="hint";
+}
+$("loadBtn").addEventListener("click",loadMusic);
+$("linkInput").addEventListener("keydown",function(e){if(e.key==="Enter")loadMusic();});
+$("pasteBtn").addEventListener("click",function(){
+  var hint=$("hint");
+  function manual(){
+    hint.textContent="瀏覽器不允許直接讀剪貼簿，請長按上方輸入框貼上連結，再點「載入播放」。";
+    hint.className="hint"; $("linkInput").focus();
+  }
+  if(navigator.clipboard&&navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(t){
+      if(t&&t.trim()){$("linkInput").value=t.trim();loadMusic();}
+      else manual();
+    }).catch(manual);
+  }else manual();
+});
+$("clearBtn").addEventListener("click",function(){
+  showEmpty();
+  var hint=$("hint"); hint.textContent=curSvc.hint; hint.className="hint";
+});
+/* YouTube player is on screen from the start (demo radio);
+   pasting your own playlist link replaces it, in place. */
+paintService();
+loadedSvc=SERVICES[0];
+mountPlayer("https://www.youtube-nocookie.com/embed/jfKfPfyJRdk?rel=0","YouTube 播放器（示範電台）");
+$("hint").textContent="YouTube 播放器直接顯示在這裡，點 \u25b6 就能播（示範電台）。貼上你自己的歌單連結會換成你的歌，全程不跳 App。";
+})();
+</script>
+</body>
+</html>
