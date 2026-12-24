@@ -166,23 +166,43 @@
   .layer{position:absolute;inset:0}
   .layer[hidden]{display:none}
   .layer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  /* YouTube video fills the stage like cover art (cropped, no letterbox bars) */
+  /* YouTube frame: exact 16:9 box centred in the stage, whole frame
+     visible (ad skip button never cropped). The API replaces #ytMount
+     with an iframe of the same id, the fallback nests one inside it —
+     both shapes get the same centred sizing. Blurred cover art behind
+     fills whatever stage area the frame does not cover, so there is
+     never a big black bar on one side. */
   #ytMount{position:absolute;inset:0}
-  #ytMount iframe{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
+  iframe#ytMount,#ytMount iframe{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
     width:100%;height:100%;
-    width:100cqw;height:56.25cqw;min-width:177.78cqh;min-height:100cqh}
+    width:min(100cqw,177.78cqh);height:min(56.25cqw,100cqh)}
+  .cover-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
+    filter:blur(26px) saturate(1.25) brightness(.5);transform:scale(1.18)}
+  /* Album art stays centred on stage while playing (the raw video frame
+     puts art tracks off to one side); tap toggles play/pause, the 影片
+     pill reveals the actual video when wanted. */
   .cover-overlay{position:absolute;inset:0;width:100%;padding:0;border:0;background:transparent;cursor:pointer;
     transition:opacity .35s ease}
-  .cover-overlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-  .cover-shade{position:absolute;inset:0;
+  .cover-overlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;
+    filter:drop-shadow(0 10px 28px rgba(0,0,0,.55))}
+  .cover-shade{position:absolute;inset:0;transition:opacity .35s ease;
     background:linear-gradient(180deg,rgba(4,6,10,.08),rgba(4,6,10,.42) 78%,rgba(4,6,10,.66))}
+  .music-panel.playing .cover-shade{opacity:.18}
   .cover-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     width:74px;height:74px;border-radius:50%;display:grid;place-items:center;color:#fff;
     background:color-mix(in srgb,var(--svc) 88%, #000);
     box-shadow:0 0 0 6px rgba(255,255,255,.14),0 14px 36px rgba(0,0,0,.55),
-      0 0 34px color-mix(in srgb,var(--svc) 65%, transparent)}
+      0 0 34px color-mix(in srgb,var(--svc) 65%, transparent);
+    transition:opacity .3s ease,transform .3s ease}
   .cover-play svg{width:32px;height:32px;fill:currentColor;margin-left:4px}
-  .music-panel.playing .cover-overlay{opacity:0;pointer-events:none}
+  .music-panel.playing .cover-play{opacity:0;transform:translate(-50%,-50%) scale(.82);pointer-events:none}
+  .stage.video-mode .cover-overlay{opacity:0;pointer-events:none}
+  .music-panel.playing .stage.no-cover .cover-overlay{opacity:0;pointer-events:none}
+  .stage-view-btn{position:absolute;top:10px;right:10px;z-index:4;min-height:32px;padding:5px 13px;
+    border-radius:999px;background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
+    font-size:12px;font-weight:800;letter-spacing:.08em;backdrop-filter:blur(6px)}
+  .stage-view-btn[hidden]{display:none}
+  .stage-view-btn:active{transform:scale(.95)}
   .stage-badge{position:absolute;top:10px;left:10px;z-index:3;padding:4px 11px;border-radius:999px;
     background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
     font-size:11.5px;font-weight:800;letter-spacing:.1em;backdrop-filter:blur(6px)}
@@ -530,6 +550,13 @@
   body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
   body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
   body.rot-cw .cover-play,body.rot-ccw .cover-play{width:60px;height:60px}
+  /* Safety net against double rotation: if the viewport is already
+     landscape, forced-rotation transforms never apply, even if the
+     JS class clear is delayed or an orientation event is missed. */
+  @media (orientation:landscape){
+    body.rot-cw .dash,body.rot-ccw .dash{
+      position:static;width:auto;height:100dvh;min-height:0;transform:none}
+  }
   @media (prefers-reduced-motion:reduce){
     .disc,.over-banner.show,.capsule.playing .dot{animation:none}
   }
@@ -597,6 +624,7 @@
 
     <div class="stage" id="stage">
       <div class="layer" id="ytLayer">
+        <img class="cover-bg" id="coverBg" alt="" aria-hidden="true">
         <div id="ytMount"></div>
         <button class="cover-overlay" id="coverOverlay" aria-label="播放">
           <img id="coverImg" alt="">
@@ -613,6 +641,7 @@
         <button class="empty-cta" id="emptyCta">貼上歌單連結</button>
       </div>
       <div class="stage-badge" id="stageBadge" hidden>示範歌單</div>
+      <button class="stage-view-btn" id="stageViewBtn" type="button" hidden aria-pressed="false">影片</button>
     </div>
 
     <div class="now">
@@ -844,25 +873,68 @@ $("fsBtn").addEventListener("click",function(){
 });
 
 /* forced landscape: rotate the whole dashboard inside a portrait frame
-   (the Muse space view may not follow the phone's orientation) */
+   (the Muse space view may not follow the phone's orientation).
+   Forced rotation only ever applies while the viewport is portrait:
+   the moment the phone itself is turned landscape, the forced rotation
+   is cancelled and the native landscape layout takes over — otherwise
+   the page rotates twice and ends up sideways. Detection is layered
+   (media query, resize, orientationchange, screen.orientation,
+   visualViewport, plus a slow poll) because any single event can be
+   missed in an in-app webview, and a CSS safety net neutralises the
+   transform in landscape even before the class is cleared. */
 var rotState=0; /* 0 = normal, 1 = clockwise, -1 = counter-clockwise */
+function nativeLandscape(){
+  return window.innerWidth>=window.innerHeight;
+}
+var lastRotateLabel="";
+function paintRotateBtn(){
+  var label,pressed;
+  if(rotState===1){label="⟳ 反向";pressed="true";}
+  else if(rotState===-1){label="⟳ 直式";pressed="true";}
+  else if(nativeLandscape()){label="⟳ 橫向";pressed="true";}
+  else{label="⟳ 打橫";pressed="false";}
+  if(label===lastRotateLabel)return;
+  lastRotateLabel=label;
+  var b=$("rotateBtn");
+  b.textContent=label;
+  b.setAttribute("aria-pressed",pressed);
+}
 function setRot(n){
+  if(n!==0&&nativeLandscape())n=0; /* already landscape: never double-rotate */
   rotState=n;
   document.body.classList.toggle("rot-cw",n===1);
   document.body.classList.toggle("rot-ccw",n===-1);
-  var b=$("rotateBtn");
-  b.textContent=n===0?"⟳ 打橫":(n===1?"⟳ 反向":"⟳ 直式");
-  b.setAttribute("aria-pressed",n!==0?"true":"false");
+  paintRotateBtn();
+}
+function syncOrientation(){
+  if(rotState!==0&&nativeLandscape())setRot(0);
+  else paintRotateBtn();
 }
 $("rotateBtn").addEventListener("click",function(){
+  if(nativeLandscape()){setRot(0);return;}
   setRot(rotState===0?1:(rotState===1?-1:0));
 });
 $("rotateHint").addEventListener("click",function(){setRot(1);});
+window.addEventListener("resize",syncOrientation);
+window.addEventListener("orientationchange",function(){
+  syncOrientation();
+  setTimeout(syncOrientation,120);
+  setTimeout(syncOrientation,450);
+});
+if(window.visualViewport)
+  window.visualViewport.addEventListener("resize",syncOrientation);
+if(window.screen&&screen.orientation&&screen.orientation.addEventListener)
+  screen.orientation.addEventListener("change",function(){
+    syncOrientation();setTimeout(syncOrientation,150);
+  });
 if(window.matchMedia){
-  var mq=window.matchMedia("(orientation:landscape)");
-  var onMq=function(e){if(e.matches&&rotState!==0)setRot(0);};
+  var mq=window.matchMedia("(orientation: landscape)");
+  var onMq=function(){syncOrientation();setTimeout(syncOrientation,120);};
   if(mq.addEventListener)mq.addEventListener("change",onMq);
+  else if(mq.addListener)mq.addListener(onMq);
 }
+setInterval(syncOrientation,400);
+syncOrientation();
 
 /* ================= GPS ================= */
 var watchId=null,lastPos=null,wakeLock=null;
@@ -1091,6 +1163,7 @@ function paintControls(){
   $("shuffleBtn").disabled=!yt;
   $("repeatBtn").disabled=!yt;
   $("playBtn").disabled=!(yt||sp);
+  paintStageView();
 }
 function showLayer(id){
   ["ytLayer","spotifyLayer","embedLayer","emptyLayer"].forEach(function(x){
@@ -1101,6 +1174,38 @@ function showLayer(id){
 
 /* ================= YouTube player (IFrame API) ================= */
 var ytPlayer=null,ytReady=false,ytPending=null,ytWantPlay=false,ytErrStreak=0,ytApiFailed=false;
+/* Centred album art is the default stage visual; "video" reveals the
+   raw YouTube frame (MV picture, ad skip button). */
+var stageView="cover",currentCoverSrc="";
+function setCover(src){
+  src=src||"";
+  if(src===currentCoverSrc){paintStageView();return;}
+  currentCoverSrc=src;
+  var img=$("coverImg"),bg=$("coverBg");
+  if(src){
+    img.style.display="";img.src=src;
+    bg.style.display="";bg.src=src;
+  }else{
+    img.style.display="none";img.removeAttribute("src");
+    bg.style.display="none";bg.removeAttribute("src");
+  }
+  $("stage").classList.toggle("no-cover",!src);
+  paintStageView();
+}
+function paintStageView(){
+  var yt=curSvc.id==="ytmusic"&&!!curItem&&!ytApiFailed;
+  $("stage").classList.toggle("video-mode",stageView==="video"||ytApiFailed);
+  var btn=$("stageViewBtn");
+  btn.hidden=!yt||!currentCoverSrc;
+  btn.textContent=stageView==="video"?"封面":"影片";
+  btn.title=stageView==="video"?"顯示專輯封面":"顯示影片畫面";
+  btn.setAttribute("aria-pressed",stageView==="video"?"true":"false");
+}
+$("stageViewBtn").addEventListener("click",function(e){
+  e.stopPropagation();
+  stageView=stageView==="video"?"cover":"video";
+  paintStageView();
+});
 /* Key of the item the player's queue actually holds, confirmed by a state
    event. If it differs from the selected item, transport controls must
    reload the selected item instead of resuming the stale queue (which is
@@ -1164,6 +1269,7 @@ function ytFallback(){
   $("ytMount").appendChild(f);
   $("coverOverlay").style.display="none";
   $("musicPanel").classList.add("no-custom");
+  paintStageView();
   setTitle(curItem.name,"用播放器內的按鈕播放");
 }
 function loadYtItem(item,autoplay){
@@ -1174,8 +1280,7 @@ function loadYtItem(item,autoplay){
   setTitle(item.name,curSvc.name+(item.demo?" · 示範歌單，點「換歌單」貼你的":""));
   var thumb=item.thumb||(item.kind==="yt-video"?"https://i.ytimg.com/vi/"+item.video+"/hqdefault.jpg":
     (item.kind==="yt-queue"&&item.ids&&item.ids[0]?"https://i.ytimg.com/vi/"+item.ids[0]+"/hqdefault.jpg":""));
-  var img=$("coverImg");
-  if(thumb){img.style.display="";img.src=thumb;}else{img.style.display="none";img.removeAttribute("src");}
+  setCover(thumb);
   if(ytApiFailed){ytFallback();return;}
   if(!ytReady){ytPending={item:item,autoplay:autoplay};ytWantPlay=autoplay;return;}
   /* Kill the previous queue first: if the new load fails or is blocked,
@@ -1207,11 +1312,7 @@ function refreshYtMeta(){
       else if(curItem&&curItem.name&&curItem.kind!=="yt-video")sub+=(sub?" · ":"")+curItem.name;
       setTitle(d.title,sub);
     }
-    if(d.video_id){
-      var img=$("coverImg");
-      img.style.display="";
-      img.src="https://i.ytimg.com/vi/"+d.video_id+"/hqdefault.jpg";
-    }
+    if(d.video_id)setCover("https://i.ytimg.com/vi/"+d.video_id+"/hqdefault.jpg");
   }catch(e){}
 }
 function confirmYtQueue(){
@@ -1263,7 +1364,8 @@ function onYtError(e){
     },800);
   }
 }
-$("coverImg").addEventListener("error",function(){this.style.display="none";});
+$("coverImg").addEventListener("error",function(){setCover("");});
+$("coverBg").addEventListener("error",function(){this.style.display="none";});
 $("coverOverlay").addEventListener("click",function(){togglePlay();});
 
 /* ================= Spotify player (Embed iFrame API) ================= */
