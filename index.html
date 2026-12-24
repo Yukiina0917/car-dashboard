@@ -278,6 +278,16 @@
     background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
     font-size:11.5px;font-weight:800;letter-spacing:.1em;backdrop-filter:blur(6px)}
   .stage-badge[hidden]{display:none}
+  /* Ad reveal: while a YouTube ad is playing, the player frame grows
+     to fill the stage above the cover so the ad's own "略過廣告"
+     button is visible and tappable; the cover fades out under it.
+     When the ad ends or is skipped, JS drops .ad-mode and the frame
+     returns to its covered 320x180 spot. */
+  .stage.ad-mode #ytMount{left:0;top:0;width:100%;height:100%;
+    transform:none;z-index:4;pointer-events:auto}
+  .cover-overlay{transition:opacity .25s ease}
+  .stage.ad-mode .cover-overlay{opacity:0;pointer-events:none}
+  #adBadge{left:auto;right:10px;z-index:5;pointer-events:none}
   .stage-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     padding:18px;text-align:center;
     background:radial-gradient(420px 260px at 50% 38%,color-mix(in srgb,var(--svc) 16%, transparent),transparent 70%)}
@@ -680,7 +690,7 @@
 
   @media (prefers-reduced-motion:reduce){
     .disc,.over-banner.show,.capsule.playing .dot,.cover-frame img.swap,.cover-overlay{animation:none}
-    .cover-frame,.stage,.svc,.svc .chev{transition:none}
+    .cover-frame,.cover-overlay,.stage,.svc,.svc .chev{transition:none}
   }
 </style>
 </head>
@@ -760,6 +770,7 @@
         <button class="empty-cta" id="emptyCta">貼上歌單連結</button>
       </div>
       <div class="stage-badge" id="stageBadge" hidden>示範歌單</div>
+      <div class="stage-badge" id="adBadge" hidden>廣告播放中 · 可略過</div>
     </div>
 
     <div class="now">
@@ -1586,6 +1597,7 @@ function ytFallbackStop(){
   if(curItem)setTitle(curItem.name,"點封面播放");
 }
 function loadYtItem(item,autoplay){
+  resetAdWatch();
   showLayer("ytLayer");
   setPlayingUI(false);
   paintProgress(0,0);
@@ -1616,6 +1628,10 @@ function refreshYtMeta(){
   if(!ytReady||!ytPlayer.getVideoData)return;
   try{
     var d=ytPlayer.getVideoData()||{};
+    /* During an ad the player reports the ad's title/thumbnail;
+       keep showing the song's instead. */
+    var expected=ytExpectedIds();
+    if(expected&&d.video_id&&expected.indexOf(d.video_id)===-1)return;
     if(d.title){
       var sub=d.author||"";
       var pl=ytPlayer.getPlaylist?ytPlayer.getPlaylist():null;
@@ -1681,6 +1697,80 @@ function onYtError(e){
         ytPlayer.nextVideo();
       }catch(err){}
     },800);
+  }
+}
+/* ---------- ad reveal ----------
+   The cover normally hides the MV, which also hides an ad's
+   "略過廣告" button. The IFrame API has no ad flag, so an ad is
+   inferred conservatively from what it does report: while an ad
+   plays, getVideoData() describes the ad, whose video_id is not
+   one of the queued songs. Detection therefore needs the queue's
+   id set (single video / id queue / loaded playlist); without it
+   nothing is revealed. A foreign id only counts when the clip is
+   ad-length (<= 5 min) or untitled, so a long recommended song
+   after the queue ends is not mistaken for an ad. A weaker signal
+   (queued id but no title on a short clip) needs twice as many
+   consecutive polls. Entry requires the playing state; once
+   revealed, the frame stays up while the ad is paused too, and
+   drops back under the cover after two clear polls. */
+var ytAdMode=false,ytAdSuspectStreak=0,ytAdClearStreak=0;
+function setAdMode(on){
+  if(ytAdMode===on)return;
+  ytAdMode=on;
+  $("stage").classList.toggle("ad-mode",on);
+  $("adBadge").hidden=!on;
+  try{
+    var fr=ytReady?ytPlayer.getIframe():null;
+    if(fr){
+      if(on){fr.removeAttribute("aria-hidden");fr.removeAttribute("tabindex");}
+      else{fr.setAttribute("aria-hidden","true");fr.setAttribute("tabindex","-1");}
+    }
+  }catch(e){}
+}
+function resetAdWatch(){
+  ytAdSuspectStreak=0;ytAdClearStreak=0;setAdMode(false);
+}
+function ytExpectedIds(){
+  if(!curItem)return null;
+  if(curItem.kind==="yt-video")return curItem.video?[curItem.video]:null;
+  if(curItem.kind==="yt-queue")
+    return (curItem.ids&&curItem.ids.length)?curItem.ids:null;
+  if(curItem.kind==="yt-list"){
+    try{
+      var pl=ytPlayer.getPlaylist?ytPlayer.getPlaylist():null;
+      return (pl&&pl.length)?pl:null;
+    }catch(e){return null;}
+  }
+  return null;
+}
+function checkYtAd(){
+  if(curSvc.id!=="ytmusic"||!ytReady||!curItem||ytApiFailed){
+    resetAdWatch();return;
+  }
+  var d,state,dur;
+  try{
+    d=ytPlayer.getVideoData()||{};
+    state=ytPlayer.getPlayerState();
+    dur=ytPlayer.getDuration()||0;
+  }catch(e){return;}
+  var expected=ytExpectedIds(),suspect=0; /* 0 none, 1 weak, 2 strong */
+  if(expected&&d.video_id){
+    if(expected.indexOf(d.video_id)===-1){
+      if(dur<=300||!d.title)suspect=2;
+    }else if(!d.title&&dur>0&&dur<=240)suspect=1;
+  }
+  if(!ytAdMode){
+    if(suspect&&state===1){
+      ytAdSuspectStreak++;
+      if(ytAdSuspectStreak>=(suspect===2?2:4)){
+        ytAdSuspectStreak=0;ytAdClearStreak=0;setAdMode(true);
+      }
+    }else ytAdSuspectStreak=0;
+  }else if(suspect&&state!==0){
+    ytAdClearStreak=0;
+  }else{
+    ytAdClearStreak++;
+    if(ytAdClearStreak>=2){ytAdClearStreak=0;setAdMode(false);}
   }
 }
 $("coverImg").addEventListener("error",function(){
@@ -1776,6 +1866,7 @@ function mountEmbed(item){
    Spotify/YouTube fallbacks) have no pause API — removing the iframe is
    the only reliable stop, merely hiding the layer keeps the audio going. */
 function stopAllPlayers(exceptSvc){
+  resetAdWatch();
   if(ytReady){
     try{ytPlayer.stopVideo();}catch(e){}
     try{ytPlayer.clearVideo();}catch(e){}
@@ -1916,6 +2007,7 @@ $("repeatBtn").addEventListener("click",function(){
 setInterval(function(){
   if(curSvc.id==="ytmusic"&&ytReady&&curItem){
     try{paintProgress(ytPlayer.getCurrentTime()||0,ytPlayer.getDuration()||0);}catch(e){}
+    checkYtAd();
   }else if(curSvc.id==="spotify"&&spotifyReady&&curItem){
     var cur=spotifyPos.cur+(spotifyPos.paused?0:(Date.now()-spotifyPos.at)/1000);
     paintProgress(Math.min(cur,spotifyPos.dur||cur),spotifyPos.dur);
