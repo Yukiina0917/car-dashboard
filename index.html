@@ -10,7 +10,7 @@
      theme-color and the page background are the same pure #000, so
      status bar, safe area and page meet with no visible band. -->
 <meta name="theme-color" content="#000000" />
-<!-- v18: ad-reveal centring fix. The version shows on the
+<!-- v19: ad-reveal centring fix. The version shows on the
      "回到封面" button while an ad is revealed and in 換歌單, so the
      driver can tell at a glance whether the phone picked up this
      build or is still serving a cached older one. -->
@@ -294,30 +294,34 @@
     background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
     font-size:11.5px;font-weight:800;letter-spacing:.1em;backdrop-filter:blur(6px)}
   .stage-badge[hidden]{display:none}
-  /* Ad reveal (v18): while a YouTube ad is playing, the player frame
+  /* Ad reveal (v19): while a YouTube ad is playing, the player frame
      is revealed above the cover so the ad's own "略過廣告" button is
      visible and tappable; the cover fades out under it. When the ad
      ends or is skipped, JS drops .ad-mode and the frame returns to
      its covered spot.
-     The frame NEVER changes layout size: it stays 320x180 — the box
-     it was born in under the cover — in every orientation, revealed
-     or not. JS only scales it visually (transform, see fitAdPlayer)
-     to the largest 16:9 that fits the stage, centred, with a small
-     margin so the bottom-right skip button never touches the
-     stage's rounded, overflow-hidden edge.
-     Why not resize the iframe to fit, as earlier versions did
-     (container units, then height:98% + aspect-ratio, then exact
-     inline pixels mirrored into setSize())? On the phone the
-     player's INTERNAL layout did not follow the iframe's new box
-     in landscape: the picture kept a wider internal viewport,
-     centred in that wider box, so inside the actual frame it sat
-     shifted right with a black bar on the left and the skip button
-     cropped off the right edge — portrait happened to land right,
-     landscape (native and forced-rotation alike) did not, and
-     setSize() did not reliably force the relayout on iOS. A
-     transform scale cannot go stale that way: the internal layout
-     is always 320x180, the visual box is pure geometry, and tap
-     coordinates scale with it. */
+     The player's picture is always 320x180. JS scales it visually
+     (transform, see fitAdPlayer) to the largest 16:9 that fits the
+     stage, centred, with a small margin so the bottom-right skip
+     button never touches the stage's rounded, overflow-hidden edge.
+     Root cause of the landscape shift (measured on device, v18):
+     with viewport-fit=cover, iOS gives the iframe an INTERNAL
+     viewport wider than its element box by the left+right
+     safe-area insets. In native landscape those insets are ~62px
+     each, so the 320-wide picture, centred in a ~444-wide internal
+     viewport, sat ~62px right inside a 320-wide box: black bar on
+     the left, skip button cropped off the right. Portrait insets
+     are 0, which is why portrait always landed right, and why
+     every earlier resize/setSize/transform attempt that kept the
+     box at picture width failed the same way in landscape.
+     Fix (in fitAdPlayer): widen the revealed box by the insets'
+     sum and shift it left by half that sum times the scale. The
+     internal viewport grows by the same insets again, the picture
+     centres in it, and the geometry lands the picture exactly
+     centred in the stage with its right edge flush with the box's
+     right edge — nothing cropped. The box's extra black bar
+     extends past the stage's left edge and is clipped by the
+     stage's overflow. Where insets are 0 (portrait, desktop,
+     forced rotation) this reduces to the plain centred 320x180. */
   .stage.ad-mode #ytMount{
     left:50%!important;top:50%!important;
     right:auto!important;bottom:auto!important;margin:0!important;
@@ -878,7 +882,7 @@
       <div class="saved-title">我的歌單</div>
       <div id="savedList"></div>
       <p class="note">貼一次就記住，下次打開直接播；歌單存在這台裝置的瀏覽器裡，換裝置要重新貼。上方膠囊點 ✕ 可移除歌單，點正在播的歌單可暫停／繼續。</p>
-      <p class="note">版本 v18 · 廣告露出置中修正</p>
+      <p class="note">版本 v19 · 廣告露出置中修正</p>
     </div>
   </section>
 </main>
@@ -1802,31 +1806,48 @@ var ytLastIndex=-1,ytQueueEnded=false;
 function paintAdToggle(){
   var b=$("adToggle");if(!b)return;
   b.hidden=!(curSvc&&curSvc.id==="ytmusic"&&curItem);
-  /* v18 marker rides on the revealed-state label: it is on screen
+  /* v19 marker rides on the revealed-state label: it is on screen
      exactly while the driver is testing the ad reveal, so a
      screenshot proves whether the phone runs this build or a
      cached older one (the landscape fix before this one may never
      have reached the home-screen app). */
-  b.textContent=ytAdMode?"回到封面 · v18":"廣告？露出略過";
+  b.textContent=ytAdMode?"回到封面 · v19":"廣告？露出略過";
   b.setAttribute("aria-pressed",ytAdMode?"true":"false");
 }
-/* Scale the revealed frame to the largest centred 16:9 box inside
-   the stage (98% for margin) WITHOUT resizing it: the mount keeps
-   its 320x180 layout box for its whole life and only its transform
-   gains a scale factor. Resizing the iframe — by container units,
-   by aspect-ratio, or by exact inline pixels mirrored into
-   setSize() — left the player's internal layout at a wider size
-   on iOS in landscape, so the picture sat right of centre with a
-   black bar on the left and the skip button cropped off the right
-   (portrait landed right, landscape never did). With a constant
-   layout box there is no internal relayout to go stale, in native
-   landscape, forced rotation, or rotating between them mid-ad;
-   the poll below re-scales whenever the stage size changes.
+/* Scale the revealed picture to the largest centred 16:9 box inside
+   the stage (98% for margin), compensating the iOS safe-area
+   iframe expansion described at .stage.ad-mode above:
+     extra = inset-left + inset-right (0 in portrait/desktop)
+     box width = 320 + extra, height stays 180
+     internal viewport = box width + extra, picture 320 centred in
+       it, so the picture's left edge sits `extra` px inside the box
+     shifting the box left by (extra/2)*scale then centres the
+       picture in the stage and puts its right edge flush with the
+       box's right edge, so the skip button is never cropped.
+   The poll below re-fits whenever the stage size OR the insets
+   change (rotating mid-ad, native <-> forced rotation), so the
+   compensation tracks the orientation the phone is actually in.
    setSize(320,180) is still sent on each fit as a belt-and-braces
-   reset of the internal size to the one true box. On the way back
-   the inline transform is cleared, returning to the covered,
-   unscaled 320x180 under the artwork. */
-var adFitKey="";
+   reset of the player's own size. On the way back the inline
+   width/transform are cleared, returning to the covered, unscaled
+   320x180 under the artwork. */
+var adFitKey="",insetProbe=null;
+function safeInsetsLR(){
+  /* env() cannot be read from JS directly; measure it off a hidden
+     probe whose padding is the safe-area insets. */
+  try{
+    if(!insetProbe){
+      insetProbe=document.createElement("div");
+      insetProbe.style.cssText="position:fixed;left:0;top:0;width:0;height:0;"+
+        "visibility:hidden;pointer-events:none;"+
+        "padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) "+
+        "env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      document.body.appendChild(insetProbe);
+    }
+    var cs=getComputedStyle(insetProbe);
+    return (parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+  }catch(e){return 0}
+}
 function fitAdPlayer(){
   try{
     var mount=$("ytMount");
@@ -1835,19 +1856,24 @@ function fitAdPlayer(){
          rect's width/height are the on-screen (swapped) ones; the
          stage's layout size is what the frame actually lives in,
          in native landscape and forced rotation alike. The scale
-         is uniform, so it reads the same after the dash rotation. */
+         is uniform, so it reads the same after the dash rotation.
+         The insets are physical: in forced rotation (phone still
+         portrait) left/right insets are 0 and no compensation is
+         applied, exactly as in portrait. */
       var sw=$("stage").clientWidth,sh=$("stage").clientHeight;
       if(!sw||!sh)return;
-      var key=sw+"x"+sh;
+      var extra=safeInsetsLR();
+      var key=sw+"x"+sh+"+"+extra;
       if(key===adFitKey)return;
       adFitKey=key;
       var s=Math.min(sw/320,sh/180)*0.98;
       if(s>3)s=3; /* huge stage: centred and complete beats filling */
       if(mount){
-        mount.style.removeProperty("width");
+        mount.style.setProperty("width",(320+extra)+"px","important");
         mount.style.removeProperty("height");
         mount.style.setProperty("transform",
-          "translate(-50%,-50%) scale("+s.toFixed(4)+")","important");
+          "translate(calc(-50% - "+((extra/2)*s).toFixed(2)+"px),-50%) "+
+          "scale("+s.toFixed(4)+")","important");
       }
       if(ytReady&&ytPlayer&&ytPlayer.setSize)ytPlayer.setSize(320,180);
     }else{
