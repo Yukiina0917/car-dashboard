@@ -850,6 +850,10 @@ try{
   }
 }catch(e){}
 function persist(){try{localStorage.setItem(STORE_KEY,JSON.stringify(store));}catch(e){}}
+/* Built-in Google OAuth Client ID (public identifier); a custom value saved
+   in settings overrides it, clearing the custom value falls back to this. */
+var DEFAULT_GOOGLE_CLIENT_ID="669208557435-pgvgk6pemg50jgr2fbn46vcla01i4uql.apps.googleusercontent.com";
+function effectiveGoogleClientId(){return store.google.clientId||DEFAULT_GOOGLE_CLIENT_ID;}
 
 var DEMO_YT={id:"demo-yt",name:"示範歌單",svc:"ytmusic",kind:"yt-queue",demo:true,
   ids:["60ItHLz5WEA","kJQP7kiw5Fk","JGwWNGJdvx8","fJ9rUzIMcZQ"]};
@@ -1358,20 +1362,14 @@ function renderGoogle(){
   box.hidden=false;
   var g=store.google,html="";
   html+='<div class="g-block"><div class="g-title"><span class="gmark">G</span>Google 登入讀我的歌單</div>';
-  if(!g.clientId||editClientId){
-    html+='<p class="g-text">登入後可以直接選你 YouTube 帳號裡的歌單和「喜歡的影片」來播，不用貼連結。'+
-      'YouTube Music 的常聽／最近播放 Google 沒有開放，讀不到。</p>'+
-      '<p class="g-text">第一次要先準備你自己的 Google OAuth Client ID（免費，約五分鐘）：</p>'+
-      '<ol class="g-steps">'+
-      '<li>到 <b>console.cloud.google.com</b> 建立專案</li>'+
-      '<li>「API 和服務」啟用 <b>YouTube Data API v3</b></li>'+
-      '<li>設定 <b>OAuth 同意畫面</b>（外部，填名稱和信箱即可）</li>'+
-      '<li>「憑證」→ 建立 <b>OAuth 用戶端 ID</b>，類型選「網頁應用程式」</li>'+
-      '<li>「已授權的 JavaScript 來源」加入你開啟這個儀表板的網站來源（例如 <b>https://你的帳號.github.io</b>，只要來源、不要路徑）</li></ol>'+
+  if(editClientId){
+    html+='<p class="g-text">目前'+(g.clientId?'使用你自訂的 Client ID。':'使用內建的 Client ID，不用填就能登入。')+
+      '想改用自己的，在下面貼上覆寫；留空儲存就會回到內建值。</p>'+
       '<input id="clientIdInput" type="text" autocomplete="off" spellcheck="false" '+
-      'placeholder="貼上 Client ID（…apps.googleusercontent.com）" value="'+esc(g.clientId)+'">'+
-      '<div class="g-actions"><button class="g-small" id="saveClientIdBtn">儲存 Client ID</button>'+
-      (g.clientId?'<button class="g-small" id="cancelClientIdBtn">取消</button>':"")+'</div>';
+      'placeholder="貼上自訂 Client ID（…apps.googleusercontent.com），留空用內建" value="'+esc(g.clientId)+'">'+
+      '<div class="g-actions"><button class="g-small" id="saveClientIdBtn">儲存</button>'+
+      (g.clientId?'<button class="g-small" id="resetClientIdBtn">恢復內建預設</button>':"")+
+      '<button class="g-small" id="cancelClientIdBtn">取消</button></div>';
   }else if(googleBusy){
     html+='<p class="g-text">連線 Google 中…</p>';
   }else if(googleTokenValid()){
@@ -1395,9 +1393,12 @@ function renderGoogle(){
   box.innerHTML=html;
   var saveBtn=$("saveClientIdBtn");
   if(saveBtn)saveBtn.addEventListener("click",function(){
-    var v=$("clientIdInput").value.trim();
-    if(!v){googleError="請先貼上 Client ID。";renderGoogle();return;}
-    store.google.clientId=v;editClientId=false;googleError="";persist();renderGoogle();
+    store.google.clientId=$("clientIdInput").value.trim();
+    editClientId=false;googleError="";persist();renderGoogle();
+  });
+  var resetBtn=$("resetClientIdBtn");
+  if(resetBtn)resetBtn.addEventListener("click",function(){
+    store.google.clientId="";editClientId=false;googleError="";persist();renderGoogle();
   });
   var cancelBtn=$("cancelClientIdBtn");
   if(cancelBtn)cancelBtn.addEventListener("click",function(){editClientId=false;renderGoogle();});
@@ -1469,7 +1470,7 @@ function googleLogin(){
   ensureGis(function(){
     try{
       var client=google.accounts.oauth2.initTokenClient({
-        client_id:store.google.clientId,
+        client_id:effectiveGoogleClientId(),
         scope:"https://www.googleapis.com/auth/youtube.readonly",
         callback:function(resp){
           googleBusy=false;
