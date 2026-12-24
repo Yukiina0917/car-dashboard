@@ -119,33 +119,50 @@
       radial-gradient(620px 320px at 88% -12%, color-mix(in srgb,var(--svc) 20%, transparent), transparent 62%),
       linear-gradient(160deg,var(--panel2),var(--panel) 55%);
   }
+  /* One row: platform picker + playlist name(s) + 換歌單. The picker is
+     collapsed to a single button showing the current platform's logo;
+     tapping it expands the other platforms out beside it, picking one
+     collapses it back and the button becomes that platform. */
   .svc-row{display:flex;align-items:center;gap:8px;padding:10px 14px 0}
-  .services{display:flex;align-items:center;gap:7px;min-width:0}
+  .services{display:flex;align-items:center;min-width:0;flex:none}
   .svc{height:42px;width:42px;flex:none;border-radius:999px;border:1px solid var(--line);
-    background:rgba(255,255,255,.03);color:var(--muted);
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;
+    background:rgba(255,255,255,.03);color:var(--muted);overflow:hidden;
+    display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:0;
     font-size:13.5px;font-weight:800;letter-spacing:.01em;white-space:nowrap;
-    transition:width .25s ease,padding .25s ease,background .25s ease,border-color .25s ease,color .25s ease}
-  .svc .glyph{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;overflow:hidden}
-  .svc .glyph svg{width:25px;height:25px;display:block}
-  .svc .svc-name{display:none}
-  .svc[aria-pressed="true"]{width:auto;padding:0 15px 0 9px;color:var(--ink);border-color:var(--c);
+    transition:width .3s cubic-bezier(.22,.9,.28,1),margin .3s cubic-bezier(.22,.9,.28,1),
+      opacity .22s ease,transform .3s cubic-bezier(.22,.9,.28,1),
+      background .25s ease,border-color .25s ease,color .25s ease}
+  .services.open .svc{margin-right:7px}
+  .services.open .svc:last-child{margin-right:0}
+  /* collapsed: every platform except the current one folds away */
+  .services:not(.open) .svc:not([aria-pressed="true"]){
+    width:0;margin-right:0;border-width:0;opacity:0;transform:scale(.5);pointer-events:none}
+  .svc .glyph{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;overflow:hidden}
+  .svc .glyph svg{width:26px;height:26px;display:block}
+  .svc .chev{display:none;width:13px;height:13px;flex:none;color:var(--muted);
+    transition:transform .3s cubic-bezier(.22,.9,.28,1)}
+  .svc .chev svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;
+    stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .svc[aria-pressed="true"]{width:auto;padding:0 10px 0 8px;color:var(--ink);border-color:var(--c);
     background:color-mix(in srgb,var(--c) 17%, transparent);
     box-shadow:0 0 20px color-mix(in srgb,var(--c) 38%, transparent)}
-  .svc[aria-pressed="true"] .svc-name{display:inline}
+  .svc[aria-pressed="true"] .chev{display:block}
+  .services.open .svc[aria-pressed="true"] .chev{transform:rotate(180deg)}
   .svc:active{transform:scale(.95)}
-  .svc-current{display:none}
   .gear-btn{margin-left:auto;height:42px;flex:none;display:inline-flex;align-items:center;gap:7px;
     padding:0 15px;border-radius:999px;border:1px solid var(--line);
     background:rgba(255,255,255,.05);color:var(--ink);font-weight:800;font-size:13.5px;white-space:nowrap}
   .gear-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .gear-btn:active{transform:scale(.96)}
 
-  .capsules{display:flex;flex-wrap:wrap;gap:6px;padding:9px 14px 0}
-  .capsules[hidden]{display:none}
-  .capsule{height:31px;display:inline-flex;align-items:center;gap:1px;padding:0 3px 0 12px;border-radius:999px;
+  .capsules{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:0;
+    flex:1 1 auto;min-width:0;overflow:hidden}
+  .capsule{height:38px;display:inline-flex;align-items:center;gap:1px;padding:0 4px 0 13px;border-radius:999px;
     border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
-    font-size:12.5px;font-weight:700;max-width:100%}
+    font-size:13px;font-weight:700;max-width:100%;flex:0 2 auto;min-width:0}
+  /* the playing playlist takes the space the platform buttons gave up */
+  .capsule.active{flex:1 1 auto}
+  .capsule .capsule-main{flex:1 1 auto;justify-content:flex-start;text-align:left}
   .capsule-main{display:inline-flex;align-items:center;gap:7px;height:100%;min-width:0;
     padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
   .capsule .dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
@@ -155,7 +172,7 @@
   .capsule.playing .dot{animation:capsulePulse 1.2s ease-in-out infinite}
   @keyframes capsulePulse{50%{opacity:.3}}
   .capsule-main:active{transform:scale(.96)}
-  .capsule-x{width:23px;height:23px;flex:none;border:0;border-radius:50%;padding:0;cursor:pointer;
+  .capsule-x{width:26px;height:26px;flex:none;border:0;border-radius:50%;padding:0;cursor:pointer;
     display:grid;place-items:center;background:rgba(255,255,255,.06);color:var(--muted);
     font-size:11px;font-weight:700;line-height:1}
   .capsule-x:active{color:#fff;background:color-mix(in srgb,var(--c) 55%, transparent);transform:scale(.92)}
@@ -209,7 +226,7 @@
     cursor:pointer;display:grid;place-items:center;animation:overlayIn .4s ease}
   @keyframes overlayIn{from{opacity:0}to{opacity:1}}
   .cover-frame{position:relative;display:block;
-    width:min(80cqh,80cqw,340px);aspect-ratio:1;
+    width:min(89cqh,89cqw,460px);aspect-ratio:1;
     border-radius:clamp(10px,3.4cqh,18px);overflow:hidden;background:#0a0e16;
     box-shadow:0 22px 48px rgba(0,0,0,.58),0 5px 16px rgba(0,0,0,.45),
       0 0 72px hsl(var(--amb-h) var(--amb-s) 34% / .34),
@@ -378,8 +395,8 @@
     background:color-mix(in srgb,var(--svc) 20%, transparent);color:var(--ink)}
   .g-row .g-play svg{width:15px;height:15px;fill:currentColor;margin-left:2px}
   @media (max-width:560px){
-    .svc{width:38px;height:38px}
-    .svc[aria-pressed="true"]{width:auto;padding:0 12px 0 8px;font-size:12.5px}
+    .svc{width:40px;height:40px}
+    .svc[aria-pressed="true"]{width:auto;padding:0 9px 0 7px;font-size:12.5px}
     .gear-btn{height:38px;padding:0 12px}
     .gear-btn span{display:none}
   }
@@ -430,9 +447,9 @@
     /* bottom half: service row, capsules, cover stage, title,
        progress and controls all inside the half */
     body:not(.rot-cw):not(.rot-ccw) .svc-row{padding:8px 10px 0;gap:7px}
-    body:not(.rot-cw):not(.rot-ccw) .capsules{padding:7px 10px 0;gap:5px}
-    body:not(.rot-cw):not(.rot-ccw) .capsule{height:28px;font-size:12px;padding-left:10px}
-    body:not(.rot-cw):not(.rot-ccw) .capsule-x{width:21px;height:21px}
+    body:not(.rot-cw):not(.rot-ccw) .capsules{padding:0;gap:5px}
+    body:not(.rot-cw):not(.rot-ccw) .capsule{height:36px;font-size:12.5px;padding-left:11px}
+    body:not(.rot-cw):not(.rot-ccw) .capsule-x{width:24px;height:24px}
     body:not(.rot-cw):not(.rot-ccw) .stage{flex:1;min-height:0;margin:8px 10px 0}
     body:not(.rot-cw):not(.rot-ccw) .disc{display:none}
     body:not(.rot-cw):not(.rot-ccw) .stage-empty{gap:6px;padding:10px}
@@ -497,18 +514,16 @@
     /* right: four small service circles, current-service name, and a
        separate 換歌單 button — one uncrowded row, nothing overlaps */
     .svc-row{padding:8px 10px 0;gap:7px}
-    .services{gap:6px;flex:none}
-    .svc{width:32px;height:32px;font-size:12.5px}
-    .svc .glyph,.svc .glyph svg{width:21px;height:21px}
-    .svc[aria-pressed="true"]{width:32px;padding:0;
+    .services{flex:none}
+    .services.open .svc{margin-right:6px}
+    .svc{width:34px;height:34px;font-size:12.5px}
+    .svc .glyph,.svc .glyph svg{width:22px;height:22px}
+    .svc[aria-pressed="true"]{width:auto;padding:0 8px 0 6px;
       box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 45%, transparent)}
-    .svc[aria-pressed="true"] .svc-name{display:none}
-    .svc-current{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;
-      text-overflow:ellipsis;font-size:12.5px;font-weight:800;letter-spacing:0}
     .gear-btn{height:34px;padding:0 11px;margin-left:0;flex:none;font-size:13px}
-    .capsules{padding:7px 10px 0;gap:5px}
-    .capsule{height:28px;font-size:12px;padding-left:10px}
-    .capsule-x{width:21px;height:21px}
+    .capsules{padding:0;gap:5px}
+    .capsule{height:32px;font-size:12px;padding-left:10px}
+    .capsule-x{width:22px;height:22px}
     .stage{margin:8px 10px 0}
     .now{padding:8px 12px 0}
     .song-title{font-size:18px}
@@ -525,7 +540,6 @@
   /* very narrow landscape: service names give way to icons so the row
      still fits without overlap */
   @media (orientation:landscape) and (max-height:520px) and (max-width:720px){
-    .svc-current{display:none}
     .gear-btn{padding:0 10px}
     .gear-btn span{display:none}
     .clock{font-size:17px}
@@ -553,7 +567,7 @@
   body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:clamp(15px,3.6vw,22px)}
   body.rot-cw .svc-row,body.rot-ccw .svc-row{padding-top:8px}
   body.rot-cw .svc,body.rot-ccw .svc{height:38px;width:38px;font-size:12.5px}
-  body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{width:auto;padding:0 12px 0 8px}
+  body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{width:auto;padding:0 9px 0 7px}
   body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:38px;padding:0 11px}
   body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:none}
   body.rot-cw .stage,body.rot-ccw .stage{margin-top:8px}
@@ -608,23 +622,19 @@
   body.rot-cw .limit-menu,body.rot-ccw .limit-menu{left:auto;right:0}
   body.rot-cw .limit-menu .chip,body.rot-ccw .limit-menu .chip{min-width:42px;min-height:38px;padding:4px 8px}
   body.rot-cw .svc-row,body.rot-ccw .svc-row{padding:8px 10px 0;gap:7px}
-  body.rot-cw .services,body.rot-ccw .services{gap:6px;flex:none}
-  body.rot-cw .svc,body.rot-ccw .svc{width:32px;height:32px;font-size:12.5px}
+  body.rot-cw .services,body.rot-ccw .services{flex:none}
+  body.rot-cw .services.open .svc,body.rot-ccw .services.open .svc{margin-right:6px}
+  body.rot-cw .svc,body.rot-ccw .svc{width:34px;height:34px;font-size:12.5px}
   body.rot-cw .svc .glyph,body.rot-ccw .svc .glyph,
-  body.rot-cw .svc .glyph svg,body.rot-ccw .svc .glyph svg{width:21px;height:21px}
+  body.rot-cw .svc .glyph svg,body.rot-ccw .svc .glyph svg{width:22px;height:22px}
   body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{
-    width:32px;padding:0;
+    width:auto;padding:0 8px 0 6px;
     box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 45%, transparent)}
-  body.rot-cw .svc[aria-pressed="true"] .svc-name,
-  body.rot-ccw .svc[aria-pressed="true"] .svc-name{display:none}
-  body.rot-cw .svc-current,body.rot-ccw .svc-current{display:block;flex:1;min-width:0;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    font-size:12.5px;font-weight:800;letter-spacing:0}
   body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:34px;padding:0 11px;margin-left:0;flex:none;font-size:13px}
   body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:inline}
-  body.rot-cw .capsules,body.rot-ccw .capsules{padding:7px 10px 0;gap:5px}
-  body.rot-cw .capsule,body.rot-ccw .capsule{height:28px;font-size:12px;padding-left:10px}
-  body.rot-cw .capsule-x,body.rot-ccw .capsule-x{width:21px;height:21px}
+  body.rot-cw .capsules,body.rot-ccw .capsules{padding:0;gap:5px}
+  body.rot-cw .capsule,body.rot-ccw .capsule{height:32px;font-size:12px;padding-left:10px}
+  body.rot-cw .capsule-x,body.rot-ccw .capsule-x{width:22px;height:22px}
   body.rot-cw .stage,body.rot-ccw .stage{flex:1;aspect-ratio:auto;min-height:0;margin:8px 10px 0}
   body.rot-cw .now,body.rot-ccw .now{padding:8px 12px 0}
   body.rot-cw .song-title,body.rot-ccw .song-title{font-size:18px}
@@ -645,7 +655,7 @@
   }
   @media (prefers-reduced-motion:reduce){
     .disc,.over-banner.show,.capsule.playing .dot,.cover-frame img.swap,.cover-overlay{animation:none}
-    .cover-frame,.stage{transition:none}
+    .cover-frame,.stage,.svc,.svc .chev{transition:none}
   }
 </style>
 </head>
@@ -699,15 +709,13 @@
 <!-- ===== RIGHT : MUSIC ===== -->
   <section class="panel music-panel" id="musicPanel" aria-label="音樂播放">
     <div class="svc-row">
-      <div class="services" id="services" role="group" aria-label="音樂服務"></div>
-      <span class="svc-current" id="svcCurrent" aria-hidden="true"></span>
+      <div class="services" id="services" role="group" aria-label="音樂平台，點目前平台展開選擇"></div>
+      <div class="capsules" id="capsules" aria-label="歌單"></div>
       <button class="gear-btn" id="gearBtn" aria-haspopup="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>換歌單</span>
       </button>
     </div>
-
-    <div class="capsules" id="capsules" hidden></div>
 
     <div class="stage" id="stage">
       <div class="layer" id="ytLayer">
@@ -1190,21 +1198,55 @@ function lastItemFor(svcId){
 
 var curSvc=svcById(store.svc), curItem=null, isPlaying=false;
 
-/* ---------- service switch row ---------- */
-var svcBox=$("services");
+/* ---------- service picker: one button, expands to choose ----------
+   Collapsed, only the current platform's logo shows (with a chevron).
+   Tapping it expands the other platforms beside it; tapping one
+   switches and collapses everything back, and the single button now
+   shows the chosen platform. Tapping the current platform again, or
+   anywhere outside the picker, just collapses it. */
+var svcBox=$("services"), svcOpen=false;
+var CHEV='<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></span>';
 SERVICES.forEach(function(s){
   var b=document.createElement("button");
   b.className="svc"; b.style.setProperty("--c",s.color);
   b.setAttribute("aria-pressed","false");
-  b.setAttribute("aria-label",s.name); b.title=s.name;
-  b.innerHTML='<span class="glyph">'+s.glyph+'</span><span class="svc-name">'+esc(s.name)+'</span>';
-  b.addEventListener("click",function(){if(s!==curSvc)selectService(s,false);});
+  b.innerHTML='<span class="glyph">'+s.glyph+'</span>'+CHEV;
+  b.addEventListener("click",function(){
+    if(!svcOpen){setSvcOpen(true);return;}
+    setSvcOpen(false);
+    if(s!==curSvc)selectService(s,false);
+  });
   s.btn=b; svcBox.appendChild(b);
+});
+function syncSvcPicker(){
+  svcBox.classList.toggle("open",svcOpen);
+  SERVICES.forEach(function(x){
+    var cur=x===curSvc, reachable=svcOpen||cur;
+    x.btn.setAttribute("aria-pressed",cur?"true":"false");
+    x.btn.setAttribute("aria-label",cur
+      ? x.name+(svcOpen?"，點一下收起平台選擇":"，目前平台，點一下展開其他平台")
+      : "切換到 "+x.name);
+    x.btn.title=cur?x.name+"（點一下"+(svcOpen?"收起":"展開平台選擇")+"）":x.name;
+    if(cur)x.btn.setAttribute("aria-expanded",svcOpen?"true":"false");
+    else x.btn.removeAttribute("aria-expanded");
+    x.btn.tabIndex=reachable?0:-1;
+    if(reachable)x.btn.removeAttribute("aria-hidden");
+    else x.btn.setAttribute("aria-hidden","true");
+  });
+}
+function setSvcOpen(open){
+  if(svcOpen===open)return;
+  svcOpen=open; syncSvcPicker();
+}
+document.addEventListener("click",function(e){
+  if(svcOpen&&!svcBox.contains(e.target))setSvcOpen(false);
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape")setSvcOpen(false);
 });
 function paintService(){
   document.documentElement.style.setProperty("--svc",curSvc.color);
-  SERVICES.forEach(function(x){x.btn.setAttribute("aria-pressed",x===curSvc?"true":"false");});
-  $("svcCurrent").textContent=curSvc.name;
+  syncSvcPicker();
   $("linkInput").placeholder=curSvc.placeholder;
   $("settingsHint").textContent=curSvc.hint;
   $("settingsHint").className="hint";
@@ -1835,8 +1877,31 @@ function removeItem(item){
 }
 function renderCapsules(){
   var box=$("capsules");box.innerHTML="";
-  box.hidden=store.lists.length===0;
-  store.lists.slice(0,8).forEach(function(item){
+  /* The playlist name sits in the top row, right of the platform
+     button: the playing playlist first (it takes the freed space),
+     then the other saved playlists as smaller capsules. With nothing
+     saved yet, the demo / empty state still names what is loaded. */
+  if(!store.lists.length){
+    var wrap0=document.createElement("div");
+    wrap0.className="capsule active"+(isPlaying?" playing":"");
+    if(curItem)wrap0.setAttribute("data-id",curItem.id);
+    wrap0.style.setProperty("--c",curSvc.color);
+    var main0=document.createElement("button");
+    main0.className="capsule-main";
+    main0.title=curItem?"點一下暫停 / 繼續":"點一下貼上歌單連結";
+    main0.innerHTML='<span class="dot"></span><span class="nm">'+
+      esc(curItem?curItem.name:"還沒有歌單")+'</span>';
+    main0.addEventListener("click",function(){
+      if(curItem)toggleCurrent(curItem);else openSettings();
+    });
+    wrap0.appendChild(main0);box.appendChild(wrap0);
+    return;
+  }
+  var ordered=store.lists.slice(0,8).sort(function(a,b){
+    var aa=curItem&&a.id===curItem.id?0:1, bb=curItem&&b.id===curItem.id?0:1;
+    return aa-bb;
+  });
+  ordered.forEach(function(item){
     var active=!!(curItem&&curItem.id===item.id);
     var wrap=document.createElement("div");
     wrap.className="capsule"+(active?" active":"")+(active&&isPlaying?" playing":"");
