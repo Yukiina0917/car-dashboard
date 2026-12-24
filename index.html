@@ -192,20 +192,24 @@
   .layer{position:absolute;inset:0}
   .layer[hidden]{display:none}
   .layer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  /* YouTube frame: exact 16:9 box centred in the stage, whole frame
-     visible (ad skip button never cropped). The API replaces #ytMount
-     with an iframe of the same id, the fallback nests one inside it —
-     both shapes get the same centred sizing. The ambient gradient
-     behind fills whatever stage area the frame does not cover. */
-  #ytMount{position:absolute;inset:0}
-  iframe#ytMount,#ytMount iframe{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
-    width:100%;height:100%;
-    width:min(100cqw,177.78cqh);height:min(56.25cqw,100cqh)}
+  /* The MV picture is omitted entirely: the stage shows only the
+     album cover. The YouTube iframe stays rendered at the smallest
+     size YouTube plays reliably (320x180) but fully transparent and
+     unclickable, under the cover overlay. It is never display:none
+     or visibility:hidden — iOS stops playback for players removed
+     from rendering, while a transparent rendered player keeps the
+     audio going. The API replaces #ytMount with an iframe of the
+     same id, the fallback nests one inside it — both shapes get the
+     same hidden sizing. */
+  #ytMount{position:absolute;left:50%;top:50%;width:320px;height:180px;
+    transform:translate(-50%,-50%);opacity:0;pointer-events:none;z-index:1}
+  iframe#ytMount{border:0}
+  #ytMount iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   /* Ambient backdrop: a deep, even gradient in the cover's dominant
      hue with a soft light pool behind the artwork and a vignette at
      the edges. No image is repeated or blurred, so there are no
      ghost shapes or hard seams anywhere on the stage. */
-  .cover-ambient{position:absolute;inset:0;
+  .cover-ambient{position:absolute;inset:0;z-index:0;
     background:
       radial-gradient(95% 130% at 50% 34%,
         hsl(var(--amb-h) var(--amb-s) 30% / .55),
@@ -221,22 +225,27 @@
   /* The square album cover itself, centred like a car-media player:
      JS crops the artwork out of the video thumbnail (art tracks put
      it off to one side of the frame) and hands us a true square.
-     Tap toggles play/pause; the 影片 pill reveals the raw video. */
-  .cover-overlay{position:absolute;inset:0;width:100%;padding:0;border:0;background:transparent;
+     It is the only picture on the stage; tapping it toggles
+     play/pause. */
+  .cover-overlay{position:absolute;inset:0;z-index:2;width:100%;padding:0;border:0;background:transparent;
     cursor:pointer;display:grid;place-items:center;animation:overlayIn .4s ease}
   @keyframes overlayIn{from{opacity:0}to{opacity:1}}
   .cover-frame{position:relative;display:block;
-    width:min(89cqh,89cqw,460px);aspect-ratio:1;
+    width:min(94cqh,92cqw,540px);aspect-ratio:1;
     border-radius:clamp(10px,3.4cqh,18px);overflow:hidden;background:#0a0e16;
     box-shadow:0 22px 48px rgba(0,0,0,.58),0 5px 16px rgba(0,0,0,.45),
       0 0 72px hsl(var(--amb-h) var(--amb-s) 34% / .34),
       inset 0 0 0 1px rgba(255,255,255,.10);
     transition:transform .5s cubic-bezier(.22,.9,.28,1),filter .5s ease}
+  .cover-frame::before{content:"\266A";position:absolute;inset:0;display:grid;place-items:center;
+    font-size:clamp(44px,26cqh,84px);color:rgba(255,255,255,.34);
+    background:radial-gradient(90% 90% at 50% 38%,
+      hsl(var(--amb-h) var(--amb-s) 26%),hsl(var(--amb-h) var(--amb-s) 12%))}
   .cover-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .cover-frame img.swap{animation:coverIn .55s cubic-bezier(.22,.9,.28,1)}
   @keyframes coverIn{from{opacity:0;transform:scale(1.045)}to{opacity:1;transform:scale(1)}}
   /* Paused artwork settles back a touch, playing artwork comes forward */
-  .music-panel:not(.playing) .cover-frame{transform:scale(.935);filter:saturate(.9) brightness(.9)}
+  .music-panel:not(.playing) .cover-frame{transform:scale(.965);filter:saturate(.94) brightness(.94)}
   .cover-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
     width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff;
     background:rgba(8,10,16,.52);border:1px solid rgba(255,255,255,.28);
@@ -245,16 +254,9 @@
     transition:opacity .3s ease,transform .3s ease}
   .cover-play svg{width:25px;height:25px;fill:currentColor;margin-left:3px}
   .music-panel.playing .cover-play{opacity:0;transform:translate(-50%,-50%) scale(.82);pointer-events:none}
-  .stage.video-mode .cover-overlay{display:none}
-  .stage.no-cover .cover-frame,.cover-frame:has(img:not([src])){visibility:hidden}
-  .stage-view-btn{position:absolute;top:8px;right:8px;z-index:4;min-height:26px;padding:3px 11px;
-    border-radius:999px;background:rgba(8,10,16,.46);border:1px solid rgba(255,255,255,.17);
-    color:rgba(255,255,255,.94);font-size:11px;font-weight:700;letter-spacing:.16em;
-    backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
-    box-shadow:0 4px 14px rgba(0,0,0,.32);transition:background .25s ease,border-color .25s ease}
-  .stage-view-btn:hover{background:rgba(8,10,16,.66);border-color:rgba(255,255,255,.3)}
-  .stage-view-btn[hidden]{display:none}
-  .stage-view-btn:active{transform:scale(.95)}
+  /* No artwork (thumbnail failed): the placeholder disc-note frame
+     stays centred over the ambient gradient — the MV never shows. */
+  .stage.no-cover .cover-frame img{display:none}
   .stage-badge{position:absolute;top:10px;left:10px;z-index:3;padding:4px 11px;border-radius:999px;
     background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
     font-size:11.5px;font-weight:800;letter-spacing:.1em;backdrop-filter:blur(6px)}
@@ -316,6 +318,8 @@
       0 0 30px color-mix(in srgb,var(--svc) 40%, transparent)}
   .cbtn.play svg{width:33px;height:33px}
   .music-panel.no-custom .progress-row,.music-panel.no-custom .controls{display:none}
+  .music-panel.no-progress .progress-row{display:none}
+  .music-panel.no-progress .controls{padding-top:12px}
   .music-panel.no-custom .now{padding-bottom:14px}
 
   /* ---------- music settings drawer ---------- */
@@ -735,7 +739,6 @@
         <button class="empty-cta" id="emptyCta">貼上歌單連結</button>
       </div>
       <div class="stage-badge" id="stageBadge" hidden>示範歌單</div>
-      <button class="stage-view-btn" id="stageViewBtn" type="button" hidden aria-pressed="false">影片</button>
     </div>
 
     <div class="now">
@@ -1284,14 +1287,16 @@ function paintProgress(cur,dur){
 }
 function paintControls(){
   var yt=curSvc.id==="ytmusic"&&!!curItem&&!ytApiFailed;
+  var ytFb=curSvc.id==="ytmusic"&&!!curItem&&ytApiFailed;
   var sp=curSvc.id==="spotify"&&!!curItem&&!spotifyFallback;
-  $("musicPanel").classList.toggle("no-custom",!(yt||sp));
+  $("musicPanel").classList.toggle("no-custom",!(yt||ytFb||sp));
+  $("musicPanel").classList.toggle("no-progress",ytFb);
   $("prevBtn").disabled=!yt;
   $("nextBtn").disabled=!yt;
   $("shuffleBtn").disabled=!yt;
   $("repeatBtn").disabled=!yt;
-  $("playBtn").disabled=!(yt||sp);
-  paintStageView();
+  $("playBtn").disabled=!(yt||ytFb||sp);
+  paintStage();
 }
 function showLayer(id){
   ["ytLayer","spotifyLayer","embedLayer","emptyLayer"].forEach(function(x){
@@ -1302,9 +1307,9 @@ function showLayer(id){
 
 /* ================= YouTube player (IFrame API) ================= */
 var ytPlayer=null,ytReady=false,ytPending=null,ytWantPlay=false,ytErrStreak=0,ytApiFailed=false;
-/* Centred album art is the default stage visual; "video" reveals the
-   raw YouTube frame (MV picture, ad skip button). */
-var stageView="cover",currentCoverSrc="",coverToken=0;
+/* The album cover is the only stage visual; the YouTube frame
+   itself is never shown. */
+var currentCoverSrc="",coverToken=0;
 /* The stage shows a true square album cover, centred, over an ambient
    gradient in the cover's dominant hue. Video thumbnails are not
    square — art tracks park the artwork on one side of a black frame,
@@ -1433,7 +1438,7 @@ function applyCover(im,src){
 }
 function setCover(src){
   src=src||"";
-  if(src===currentCoverSrc){paintStageView();return;}
+  if(src===currentCoverSrc){paintStage();return;}
   currentCoverSrc=src;
   var token=++coverToken,img=$("coverImg"),stage=$("stage");
   if(!src){
@@ -1441,32 +1446,21 @@ function setCover(src){
     stage.style.setProperty("--amb-h",222);
     stage.style.setProperty("--amb-s","30%");
     stage.classList.add("no-cover");
-    paintStageView();
+    paintStage();
     return;
   }
   stage.classList.remove("no-cover");
-  paintStageView();
+  paintStage();
   loadCoverImage(coverCandidates(src),0,function(im){
     if(token!==coverToken)return; /* a newer track already took over */
     applyCover(im,src);
   });
 }
-function paintStageView(){
-  var yt=curSvc.id==="ytmusic"&&!!curItem&&!ytApiFailed;
-  /* No artwork to show (thumbnail failed): reveal the video frame
-     itself rather than an empty ambient stage. */
-  $("stage").classList.toggle("video-mode",stageView==="video"||ytApiFailed||!currentCoverSrc);
-  var btn=$("stageViewBtn");
-  btn.hidden=!yt||!currentCoverSrc;
-  btn.textContent=stageView==="video"?"封面":"影片";
-  btn.title=stageView==="video"?"顯示專輯封面":"顯示影片畫面";
-  btn.setAttribute("aria-pressed",stageView==="video"?"true":"false");
+function paintStage(){
+  /* No artwork to show (thumbnail failed): the placeholder frame
+     stays over the ambient gradient — never the MV picture. */
+  $("stage").classList.toggle("no-cover",!currentCoverSrc);
 }
-$("stageViewBtn").addEventListener("click",function(e){
-  e.stopPropagation();
-  stageView=stageView==="video"?"cover":"video";
-  paintStageView();
-});
 /* Key of the item the player's queue actually holds, confirmed by a state
    event. If it differs from the selected item, transport controls must
    reload the selected item instead of resuming the stale queue (which is
@@ -1484,6 +1478,12 @@ window.onYouTubeIframeAPIReady=function(){
     events:{
       onReady:function(){
         ytReady=true;
+        try{
+          var fr=ytPlayer.getIframe();
+          fr.setAttribute("aria-hidden","true");
+          fr.setAttribute("tabindex","-1");
+          fr.title="YouTube Music 音訊播放";
+        }catch(e){}
         var p=ytPending;ytPending=null;
         /* Only honour the pending load if it is still the selected item;
            a stale pending item must never replace the current selection. */
@@ -1504,45 +1504,55 @@ window.onYouTubeIframeAPIReady=function(){
     s.onerror=function(){
       if(ytReady)return;
       if(attempts<3)setTimeout(tryLoad,6000);
-      else{ytApiFailed=true;ytFallback();}
+      else{ytApiFailed=true;ytFallback(ytWantPlay);}
     };
     document.head.appendChild(s);
   }
   tryLoad();
   setTimeout(function(){
-    if(!ytReady&&!(window.YT&&YT.Player)){ytApiFailed=true;ytFallback();}
+    if(!ytReady&&!(window.YT&&YT.Player)){ytApiFailed=true;ytFallback(ytWantPlay);}
   },24000);
 })();
-function ytFallback(){
-  /* API unreachable: plain embed with its own controls still plays */
+var ytFallbackPlaying=false;
+function ytFallback(autoplay){
+  /* API unreachable: a plain embed, hidden the same way, driven by
+     the cover and the play button. Play remounts it with autoplay,
+     pause removes it — the only controls a bare embed offers. */
   if(curSvc.id!=="ytmusic"||!curItem)return;
-  var src=null;
-  if(curItem.kind==="yt-list")src="https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(curItem.list)+"&rel=0";
-  else if(curItem.kind==="yt-video")src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(curItem.video)+"?rel=0";
+  var src=null,ap=autoplay?"&autoplay=1":"";
+  if(curItem.kind==="yt-list")src="https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(curItem.list)+"&rel=0&playsinline=1"+ap;
+  else if(curItem.kind==="yt-video")src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(curItem.video)+"?rel=0&playsinline=1"+ap;
   else if(curItem.kind==="yt-queue"&&curItem.ids&&curItem.ids.length)
-    src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(curItem.ids[0])+"?rel=0&playlist="+encodeURIComponent(curItem.ids.slice(1).join(","));
+    src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(curItem.ids[0])+"?rel=0&playsinline=1&playlist="+encodeURIComponent(curItem.ids.slice(1).join(","))+ap;
   if(!src)return;
   $("ytMount").innerHTML="";
   var f=document.createElement("iframe");
-  f.src=src;f.title="YouTube Music 播放器";
-  f.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
-  f.setAttribute("allowfullscreen","");
+  f.src=src;f.title="YouTube Music 音訊播放";
+  f.setAttribute("aria-hidden","true");
+  f.setAttribute("tabindex","-1");
+  f.allow="autoplay; encrypted-media";
   $("ytMount").appendChild(f);
-  $("coverOverlay").style.display="none";
-  $("musicPanel").classList.add("no-custom");
-  paintStageView();
-  setTitle(curItem.name,"用播放器內的按鈕播放");
+  ytFallbackPlaying=!!autoplay;
+  setPlayingUI(ytFallbackPlaying);
+  paintStage();
+  paintControls();
+  setTitle(curItem.name,ytFallbackPlaying?"播放中 · 點封面暫停":"點封面播放");
+}
+function ytFallbackStop(){
+  $("ytMount").innerHTML="";
+  ytFallbackPlaying=false;
+  setPlayingUI(false);
+  if(curItem)setTitle(curItem.name,"點封面播放");
 }
 function loadYtItem(item,autoplay){
   showLayer("ytLayer");
-  $("coverOverlay").style.display="";
   setPlayingUI(false);
   paintProgress(0,0);
   setTitle(item.name,curSvc.name+(item.demo?" · 示範歌單，點「換歌單」貼你的":""));
   var thumb=item.thumb||(item.kind==="yt-video"?"https://i.ytimg.com/vi/"+item.video+"/hqdefault.jpg":
     (item.kind==="yt-queue"&&item.ids&&item.ids[0]?"https://i.ytimg.com/vi/"+item.ids[0]+"/hqdefault.jpg":""));
   setCover(thumb);
-  if(ytApiFailed){ytFallback();return;}
+  if(ytApiFailed){ytFallback(autoplay);return;}
   if(!ytReady){ytPending={item:item,autoplay:autoplay};ytWantPlay=autoplay;return;}
   /* Kill the previous queue first: if the new load fails or is blocked,
      nothing plays rather than the old playlist resuming. */
@@ -1722,7 +1732,7 @@ function stopAllPlayers(exceptSvc){
     try{ytPlayer.stopVideo();}catch(e){}
     try{ytPlayer.clearVideo();}catch(e){}
   }
-  if(ytApiFailed)$("ytMount").innerHTML="";
+  if(ytApiFailed){$("ytMount").innerHTML="";ytFallbackPlaying=false;}
   ytPending=null;ytWantPlay=false;ytErrStreak=0;ytQueueKey=null;
   if(spotifyCtrl){
     try{spotifyCtrl.pause();}catch(e){}
@@ -1782,7 +1792,10 @@ function reloadSelectedYt(){
 function togglePlay(){
   if(curSvc.id==="ytmusic"){
     if(!curItem)return;
-    if(ytApiFailed){loadYtItem(curItem,false);return;}
+    if(ytApiFailed){
+      if(ytFallbackPlaying)ytFallbackStop();else ytFallback(true);
+      return;
+    }
     if(!ytReady){ytWantPlay=true;if(ytPending)ytPending.autoplay=true;return;}
     try{
       var st=ytPlayer.getPlayerState();
@@ -1860,7 +1873,7 @@ setInterval(function(){
 function toggleCurrent(item){
   /* Tapping the playlist that is already selected pauses/resumes it
      (embed players without a pause API are remounted stopped). */
-  if(item.svc==="ytmusic"&&ytApiFailed){loadYtItem(item,false);return;}
+  if(item.svc==="ytmusic"&&ytApiFailed){togglePlay();return;}
   if(item.svc==="spotify"&&spotifyFallback){mountEmbed(item);setPlayingUI(false);return;}
   if(item.svc==="apple"||item.svc==="kkbox"){mountEmbed(item);setPlayingUI(false);return;}
   togglePlay();
