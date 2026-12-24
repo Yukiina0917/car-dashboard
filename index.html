@@ -93,7 +93,7 @@
     background:rgba(255,255,255,.04);color:var(--ink);font-weight:700;font-size:14px}
 
   /* ---------- stats + limit ---------- */
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 14px}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:0 14px}
   .stat{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:7px 10px 8px;text-align:center}
   .stat .k{color:var(--dim);font-size:11px;font-weight:700;letter-spacing:.22em;padding-left:.22em}
   .stat .v{font-size:clamp(17px,3.6vh,24px);font-weight:700;line-height:1.15}
@@ -104,6 +104,14 @@
     background:rgba(255,255,255,.03);color:var(--muted);font-weight:700;font-size:14px}
   .chip[aria-pressed="true"]{background:rgba(255,45,63,.16);border-color:var(--red);color:#ffb3ba}
   .chip.reset{margin-left:auto;color:var(--ink)}
+  .limitwrap{position:relative;display:inline-flex}
+  .chip.limit-btn{color:#ffb3ba;border-color:rgba(255,45,63,.55);background:rgba(255,45,63,.14);font-weight:800}
+  .limit-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:6;display:flex;gap:5px;
+    padding:7px;border:1px solid var(--line);border-radius:14px;
+    background:rgba(10,14,22,.95);backdrop-filter:blur(10px);
+    box-shadow:0 16px 36px rgba(0,0,0,.55)}
+  .limit-menu[hidden]{display:none}
+  .limit-menu .chip{min-width:44px;min-height:40px;padding:6px 8px}
 
   /* ---------- music (car player) ---------- */
   .music-panel{
@@ -126,6 +134,7 @@
     box-shadow:0 0 20px color-mix(in srgb,var(--c) 38%, transparent)}
   .svc[aria-pressed="true"] .svc-name{display:inline}
   .svc:active{transform:scale(.95)}
+  .svc-current{display:none}
   .gear-btn{margin-left:auto;height:42px;flex:none;display:inline-flex;align-items:center;gap:7px;
     padding:0 15px;border-radius:999px;border:1px solid var(--line);
     background:rgba(255,255,255,.05);color:var(--ink);font-weight:800;font-size:13.5px;white-space:nowrap}
@@ -134,14 +143,22 @@
 
   .capsules{display:flex;flex-wrap:wrap;gap:6px;padding:9px 14px 0}
   .capsules[hidden]{display:none}
-  .capsule{height:31px;display:inline-flex;align-items:center;gap:7px;padding:0 13px;border-radius:999px;
+  .capsule{height:31px;display:inline-flex;align-items:center;gap:1px;padding:0 3px 0 12px;border-radius:999px;
     border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);
     font-size:12.5px;font-weight:700;max-width:100%}
+  .capsule-main{display:inline-flex;align-items:center;gap:7px;height:100%;min-width:0;
+    padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
   .capsule .dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
-  .capsule span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .capsule[aria-pressed="true"]{color:var(--ink);border-color:var(--c);
+  .capsule .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .capsule.active{color:var(--ink);border-color:var(--c);
     background:color-mix(in srgb,var(--c) 18%, transparent)}
-  .capsule:active{transform:scale(.96)}
+  .capsule.playing .dot{animation:capsulePulse 1.2s ease-in-out infinite}
+  @keyframes capsulePulse{50%{opacity:.3}}
+  .capsule-main:active{transform:scale(.96)}
+  .capsule-x{width:23px;height:23px;flex:none;border:0;border-radius:50%;padding:0;cursor:pointer;
+    display:grid;place-items:center;background:rgba(255,255,255,.06);color:var(--muted);
+    font-size:11px;font-weight:700;line-height:1}
+  .capsule-x:active{color:#fff;background:color-mix(in srgb,var(--c) 55%, transparent);transform:scale(.92)}
 
   .stage{flex:1;min-height:0;margin:10px 14px 0;border-radius:18px;border:1px solid var(--line);
     background:#000;overflow:hidden;position:relative;container-type:size;
@@ -230,8 +247,11 @@
   .music-panel.no-custom .now{padding-bottom:14px}
 
   /* ---------- music settings drawer ---------- */
-  .settings{position:absolute;inset:0;z-index:6;overflow-y:auto;padding:16px 18px 20px;
+  .settings{position:absolute;inset:0;z-index:6;overflow-y:auto;overflow-x:hidden;
+    max-width:100%;touch-action:pan-y;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;padding:16px 18px 20px;
     background:rgba(4,6,10,.86);backdrop-filter:blur(12px)}
+  .settings>*{max-width:100%;min-width:0}
   .settings[hidden]{display:none}
   .settings-head{display:flex;align-items:center;gap:10px}
   .settings-head h2{margin:0;font-size:20px;font-weight:900;letter-spacing:.06em}
@@ -241,12 +261,12 @@
   .settings-close:active{transform:scale(.94)}
   .settings .hint{margin:9px 0 0;color:var(--muted);font-size:13.5px;line-height:1.65}
   .settings .hint.err{color:#ff8f99}
-  .settings input{width:100%;min-height:52px;margin-top:11px;border-radius:14px;border:1px solid var(--line);
+  .settings input{width:100%;max-width:100%;min-height:52px;margin-top:11px;border-radius:14px;border:1px solid var(--line);
     background:rgba(0,0,0,.42);color:var(--ink);padding:12px 15px;font-size:15px;outline:none}
   .settings input:focus{border-color:var(--svc);box-shadow:0 0 0 3px color-mix(in srgb,var(--svc) 25%, transparent)}
   .settings input::placeholder{color:var(--dim)}
   .settings-actions{display:flex;gap:9px;margin-top:12px}
-  .settings-primary{flex:1;min-height:54px;border:0;border-radius:15px;color:#fff;
+  .settings-primary{flex:1;min-width:0;min-height:54px;border:0;border-radius:15px;color:#fff;
     font-weight:900;font-size:16px;background:var(--svc);
     box-shadow:0 10px 26px color-mix(in srgb,var(--svc) 42%, transparent)}
   .settings-ghost{min-height:54px;padding:10px 18px;border-radius:15px;border:1px solid var(--line);
@@ -292,7 +312,7 @@
     background:rgba(255,255,255,.05);color:var(--ink);font-weight:800;font-size:13.5px}
   .g-small:active{transform:scale(.96)}
   .g-list{margin-top:12px;display:flex;flex-direction:column;gap:6px}
-  .g-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px;
+  .g-row{display:flex;align-items:center;gap:12px;width:100%;max-width:100%;text-align:left;padding:8px;
     border:1px solid transparent;border-radius:14px;background:rgba(255,255,255,.03);color:var(--ink)}
   .g-row:active{transform:scale(.99);border-color:var(--svc)}
   .g-row img{width:74px;height:42px;border-radius:9px;object-fit:cover;flex:none;background:#101827}
@@ -312,7 +332,7 @@
 
   /* ---------- portrait / narrow ---------- */
   @media (orientation:portrait){
-    body{overflow:auto}
+    body{overflow:auto;overflow-x:hidden}
     .dash{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto auto}
     .gauge{height:min(46vh,92vw)}
     .stage{flex:none;aspect-ratio:16/10;min-height:210px}
@@ -328,27 +348,84 @@
     .stats{gap:6px}
     .stat{padding:5px 4px 6px}
   }
-  /* phone landscape: short height */
+  /* phone landscape: short height — gauge is the hero, everything else
+     compresses into single rows that cannot overlap or wrap */
   @media (orientation:landscape) and (max-height:520px){
+    .dash{gap:8px}
     .disc{display:none}
     .stage-empty{gap:6px;padding:10px}
     .stage-empty p{font-size:12.5px;line-height:1.5}
-    .svc-row{padding-top:8px}
-    .svc,.gear-btn{height:38px}
-    .capsules{padding-top:7px}
-    .stage{margin-top:8px}
-    .now{padding-top:8px}
-    .song-title{font-size:19px}
-    .progress-row{padding-top:3px}
-    .controls{gap:13px;padding-bottom:10px}
-    .cbtn.play{width:64px;height:64px}
+    /* left: one compact strip row */
+    .strip{padding:8px 10px 0;gap:6px;flex-wrap:nowrap}
+    .strip .spacer{min-width:0}
+    .clock{font-size:19px;white-space:nowrap}
+    .clock small{display:none}
+    .pill{min-height:28px;font-size:11px;padding:3px 8px;min-width:0}
+    #gpsText{overflow:hidden;text-overflow:ellipsis}
+    .iconbtn{min-height:34px;min-width:34px;padding:4px 7px;font-size:12px;white-space:nowrap}
+    /* left: gauge centred and enlarged, stats move to its two sides */
+    section.panel:not(.music-panel){display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+    .gauge-wrap{padding:0 6px;min-height:0}
+    .gauge{height:min(100%,74vh)}
+    .speed{font-size:clamp(68px,21vh,132px)}
+    .unit{font-size:13px;margin-top:0}
+    .heading{font-size:13.5px;margin-top:4px}
+    .startbox p{display:none}
+    .bigstart{min-height:48px;padding:10px 22px;font-size:17px}
+    .stats{position:absolute;left:10px;right:10px;top:50px;bottom:56px;z-index:2;
+      display:grid;grid-template-columns:auto auto;grid-template-rows:1fr;grid-auto-flow:column;
+      justify-content:space-between;align-content:center;
+      gap:0;padding:0;pointer-events:none}
+    .stat{display:flex;flex-direction:column;gap:1px;width:66px;min-width:0;
+      padding:6px 8px 7px;border-radius:12px;text-align:left;align-items:flex-start;
+      background:rgba(13,19,32,.72);align-self:center}
+    .stat:nth-child(2){justify-self:end;text-align:right;align-items:flex-end}
+    .stat .k{font-size:10px;letter-spacing:.14em;padding-left:0}
+    .stat .v{font-size:17px}
+    /* left: one speed-limit button + reset, single slim row */
+    .limitrow{flex-wrap:nowrap;gap:7px;padding:7px 10px 9px;justify-content:flex-end}
+    .limitrow .lab{display:none}
+    .limitrow .chip{flex:none;min-width:0;min-height:33px;padding:4px 15px;font-size:13px;border-radius:10px;white-space:nowrap}
+    .chip.reset{margin-left:0}
+    .limit-menu{left:auto;right:0}
+    .limit-menu .chip{min-width:42px;min-height:38px;padding:4px 8px}
+    /* right: four small service circles, current-service name, and a
+       separate 換歌單 button — one uncrowded row, nothing overlaps */
+    .svc-row{padding:8px 10px 0;gap:7px}
+    .services{gap:6px;flex:none}
+    .svc{width:32px;height:32px;font-size:12.5px}
+    .svc .glyph,.svc .glyph svg{width:21px;height:21px}
+    .svc[aria-pressed="true"]{width:32px;padding:0;
+      box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 45%, transparent)}
+    .svc[aria-pressed="true"] .svc-name{display:none}
+    .svc-current{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;
+      text-overflow:ellipsis;font-size:12.5px;font-weight:800;letter-spacing:0}
+    .gear-btn{height:34px;padding:0 11px;margin-left:0;flex:none;font-size:13px}
+    .capsules{padding:7px 10px 0;gap:5px}
+    .capsule{height:28px;font-size:12px;padding-left:10px}
+    .capsule-x{width:21px;height:21px}
+    .stage{margin:8px 10px 0}
+    .now{padding:8px 12px 0}
+    .song-title{font-size:18px}
+    .song-sub{font-size:12px;margin-top:1px}
+    .progress-row{padding:2px 12px 0;gap:9px}
+    .ptrack{height:22px}
+    .controls{gap:12px;padding:2px 10px 9px}
+    .cbtn.play{width:62px;height:62px}
     .cbtn.step{width:50px;height:50px}
     .cbtn.side{width:40px;height:40px}
-    .cover-play{width:62px;height:62px}
-    .strip{padding-top:8px;flex-wrap:nowrap}
-    .pill{font-size:11.5px;padding:3px 8px}
-    .iconbtn{padding:6px 8px;min-width:36px;white-space:nowrap}
-    .limitrow{padding-bottom:9px}
+    .cover-play{width:60px;height:60px}
+  }
+  /* very narrow landscape: service names give way to icons so the row
+     still fits without overlap */
+  @media (orientation:landscape) and (max-height:520px) and (max-width:720px){
+    .svc-current{display:none}
+    .gear-btn{padding:0 10px}
+    .gear-btn span{display:none}
+    .clock{font-size:17px}
+    .pill{font-size:10.5px;padding:2px 6px}
+    .iconbtn{font-size:11px;padding:3px 5px;min-width:30px}
+    .limitrow .lab{display:none}
   }
   /* ---------- forced landscape: rotate whole dash inside a portrait frame ---------- */
   body.rot-cw,body.rot-ccw{overflow:hidden}
@@ -390,8 +467,71 @@
   body.rot-cw .stage-empty p,body.rot-ccw .stage-empty p{font-size:12.5px;line-height:1.5}
   body.rot-cw .startbox p,body.rot-ccw .startbox p{display:none}
   body.rot-cw .bigstart,body.rot-ccw .bigstart{min-height:48px;padding:10px 22px;font-size:17px}
+  /* forced landscape gets the same compact single-row layout as real
+     phone landscape (dash height = portrait width, so vw units) */
+  body.rot-cw .dash,body.rot-ccw .dash{gap:8px}
+  body.rot-cw .strip,body.rot-ccw .strip{padding:8px 10px 0;gap:6px}
+  body.rot-cw .strip .spacer,body.rot-ccw .strip .spacer{min-width:0}
+  body.rot-cw .clock,body.rot-ccw .clock{font-size:19px;white-space:nowrap}
+  body.rot-cw .clock small,body.rot-ccw .clock small{display:none}
+  body.rot-cw .pill,body.rot-ccw .pill{min-height:28px;font-size:11px;padding:3px 8px;min-width:0}
+  body.rot-cw .iconbtn,body.rot-ccw .iconbtn{min-height:34px;min-width:34px;padding:4px 7px;font-size:12px;white-space:nowrap}
+  body.rot-cw section.panel:not(.music-panel),body.rot-ccw section.panel:not(.music-panel){
+    display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  body.rot-cw .gauge-wrap,body.rot-ccw .gauge-wrap{padding:0 6px;min-height:0}
+  body.rot-cw .gauge,body.rot-ccw .gauge{height:min(100%,74vw)}
+  body.rot-cw .speed,body.rot-ccw .speed{font-size:clamp(68px,21vw,132px)}
+  body.rot-cw .unit,body.rot-ccw .unit{font-size:13px;margin-top:0}
+  body.rot-cw .heading,body.rot-ccw .heading{font-size:13.5px;margin-top:4px}
+  body.rot-cw .stats,body.rot-ccw .stats{position:absolute;left:10px;right:10px;top:50px;bottom:56px;z-index:2;
+    display:grid;grid-template-columns:auto auto;grid-template-rows:1fr;grid-auto-flow:column;
+    justify-content:space-between;align-content:center;
+    gap:0;padding:0;pointer-events:none}
+  body.rot-cw .stat,body.rot-ccw .stat{display:flex;flex-direction:column;gap:1px;width:66px;min-width:0;
+    padding:6px 8px 7px;border-radius:12px;text-align:left;align-items:flex-start;
+    background:rgba(13,19,32,.72);align-self:center}
+  body.rot-cw .stat:nth-child(2),body.rot-ccw .stat:nth-child(2){
+    justify-self:end;text-align:right;align-items:flex-end}
+  body.rot-cw .stat .k,body.rot-ccw .stat .k{font-size:10px;letter-spacing:.14em;padding-left:0}
+  body.rot-cw .stat .v,body.rot-ccw .stat .v{font-size:17px}
+  body.rot-cw .limitrow,body.rot-ccw .limitrow{flex-wrap:nowrap;gap:7px;padding:7px 10px 9px;justify-content:flex-end}
+  body.rot-cw .limitrow .lab,body.rot-ccw .limitrow .lab{display:none}
+  body.rot-cw .limitrow .chip,body.rot-ccw .limitrow .chip{flex:none;min-width:0;min-height:33px;
+    padding:4px 15px;font-size:13px;border-radius:10px;white-space:nowrap}
+  body.rot-cw .chip.reset,body.rot-ccw .chip.reset{margin-left:0}
+  body.rot-cw .limit-menu,body.rot-ccw .limit-menu{left:auto;right:0}
+  body.rot-cw .limit-menu .chip,body.rot-ccw .limit-menu .chip{min-width:42px;min-height:38px;padding:4px 8px}
+  body.rot-cw .svc-row,body.rot-ccw .svc-row{padding:8px 10px 0;gap:7px}
+  body.rot-cw .services,body.rot-ccw .services{gap:6px;flex:none}
+  body.rot-cw .svc,body.rot-ccw .svc{width:32px;height:32px;font-size:12.5px}
+  body.rot-cw .svc .glyph,body.rot-ccw .svc .glyph,
+  body.rot-cw .svc .glyph svg,body.rot-ccw .svc .glyph svg{width:21px;height:21px}
+  body.rot-cw .svc[aria-pressed="true"],body.rot-ccw .svc[aria-pressed="true"]{
+    width:32px;padding:0;
+    box-shadow:0 0 0 2px var(--c),0 0 16px color-mix(in srgb,var(--c) 45%, transparent)}
+  body.rot-cw .svc[aria-pressed="true"] .svc-name,
+  body.rot-ccw .svc[aria-pressed="true"] .svc-name{display:none}
+  body.rot-cw .svc-current,body.rot-ccw .svc-current{display:block;flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:12.5px;font-weight:800;letter-spacing:0}
+  body.rot-cw .gear-btn,body.rot-ccw .gear-btn{height:34px;padding:0 11px;margin-left:0;flex:none;font-size:13px}
+  body.rot-cw .gear-btn span,body.rot-ccw .gear-btn span{display:inline}
+  body.rot-cw .capsules,body.rot-ccw .capsules{padding:7px 10px 0;gap:5px}
+  body.rot-cw .capsule,body.rot-ccw .capsule{height:28px;font-size:12px;padding-left:10px}
+  body.rot-cw .capsule-x,body.rot-ccw .capsule-x{width:21px;height:21px}
+  body.rot-cw .stage,body.rot-ccw .stage{flex:1;aspect-ratio:auto;min-height:0;margin:8px 10px 0}
+  body.rot-cw .now,body.rot-ccw .now{padding:8px 12px 0}
+  body.rot-cw .song-title,body.rot-ccw .song-title{font-size:18px}
+  body.rot-cw .song-sub,body.rot-ccw .song-sub{font-size:12px;margin-top:1px}
+  body.rot-cw .progress-row,body.rot-ccw .progress-row{padding:2px 12px 0;gap:9px}
+  body.rot-cw .ptrack,body.rot-ccw .ptrack{height:22px}
+  body.rot-cw .controls,body.rot-ccw .controls{gap:12px;padding:2px 10px 9px}
+  body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:62px;height:62px}
+  body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
+  body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
+  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:60px;height:60px}
   @media (prefers-reduced-motion:reduce){
-    .disc,.over-banner.show{animation:none}
+    .disc,.over-banner.show,.capsule.playing .dot{animation:none}
   }
 </style>
 </head>
@@ -430,13 +570,14 @@
     <div class="stats">
       <div class="stat"><div class="k">里程</div><div class="v num"><span id="stDist">0.0</span><small>km</small></div></div>
       <div class="stat"><div class="k">平均</div><div class="v num"><span id="stAvg">0</span><small id="stAvgU">km/h</small></div></div>
-      <div class="stat"><div class="k">最高</div><div class="v num"><span id="stMax">0</span><small id="stMaxU">km/h</small></div></div>
-      <div class="stat"><div class="k">時間</div><div class="v num" id="stTime">00:00</div></div>
     </div>
 
     <div class="limitrow" id="limitRow">
       <span class="lab">速限提醒</span>
-      <!-- chips injected -->
+      <span class="limitwrap">
+        <button class="chip limit-btn" id="limitBtn" aria-haspopup="true" aria-expanded="false" title="選擇速限提醒">速限 60</button>
+        <span class="limit-menu" id="limitMenu" hidden role="menu" aria-label="選擇速限"></span>
+      </span>
       <button class="chip reset" id="resetBtn">里程歸零</button>
     </div>
   </section>
@@ -445,6 +586,7 @@
   <section class="panel music-panel" id="musicPanel" aria-label="音樂播放">
     <div class="svc-row">
       <div class="services" id="services" role="group" aria-label="音樂服務"></div>
+      <span class="svc-current" id="svcCurrent" aria-hidden="true"></span>
       <button class="gear-btn" id="gearBtn" aria-haspopup="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>換歌單</span>
@@ -523,7 +665,7 @@
       </div>
       <div class="saved-title">我的歌單</div>
       <div id="savedList"></div>
-      <p class="note">貼一次就記住，下次打開直接播；歌單存在這台裝置的瀏覽器裡，換裝置要重新貼。</p>
+      <p class="note">貼一次就記住，下次打開直接播；歌單存在這台裝置的瀏覽器裡，換裝置要重新貼。上方膠囊點 ✕ 可移除歌單，點正在播的歌單可暫停／繼續。</p>
     </div>
   </section>
 </main>
@@ -549,7 +691,7 @@ var state={
   limitKmh:60,
   targetKmh:0, shownKmh:0,
   mode:"idle",           // idle | gps | demo
-  distM:0, maxKmh:0, startTs:null, elapsedBase:0,
+  distM:0, startTs:null, elapsedBase:0,
   heading:null, accuracy:null
 };
 function maxVal(){return state.unit==="kmh"?240:160}
@@ -631,9 +773,6 @@ function render(){
   var avgKmh=elapsed>5?(state.distM/1000)/(elapsed/3600):0;
   $("stDist").textContent=(state.distM/1000).toFixed(1);
   $("stAvg").textContent=Math.round(toDisp(avgKmh));
-  $("stMax").textContent=Math.round(toDisp(state.maxKmh));
-  var mm=Math.floor(elapsed/60),ss=Math.floor(elapsed%60);
-  $("stTime").textContent=(mm<10?"0":"")+mm+":"+(ss<10?"0":"")+ss;
 }
 (function loop(){
   state.shownKmh+=(state.targetKmh-state.shownKmh)*0.12;
@@ -648,25 +787,44 @@ $("unitBtn").addEventListener("click",function(){
   this.textContent=state.unit==="kmh"?"km/h":"mph";
   this.setAttribute("aria-pressed",state.unit==="mph"?"true":"false");
   $("unitLab").textContent=state.unit==="kmh"?"KM/H":"MPH";
-  $("stAvgU").textContent=$("stMaxU").textContent=state.unit==="kmh"?"km/h":"mph";
+  $("stAvgU").textContent=state.unit==="kmh"?"km/h":"mph";
   buildGauge();
 });
 
-/* speed limit chips */
+/* speed limit: one button, small pop-up menu to choose */
+function paintLimit(){
+  $("limitBtn").textContent="速限 "+state.limitKmh;
+  Array.prototype.forEach.call($("limitMenu").children,function(c){
+    c.setAttribute("aria-pressed",Number(c.textContent)===state.limitKmh?"true":"false");
+  });
+}
+function closeLimitMenu(){
+  $("limitMenu").hidden=true;
+  $("limitBtn").setAttribute("aria-expanded","false");
+}
 [40,50,60,80,100,110].forEach(function(v){
   var b=document.createElement("button");
   b.className="chip num"; b.textContent=v;
+  b.setAttribute("role","menuitem");
   b.setAttribute("aria-pressed",v===state.limitKmh?"true":"false");
   b.addEventListener("click",function(){
     state.limitKmh=v;
-    Array.prototype.forEach.call(document.querySelectorAll("#limitRow .chip:not(.reset)"),function(c){
-      c.setAttribute("aria-pressed",c===b?"true":"false");
-    });
+    paintLimit();
+    closeLimitMenu();
   });
-  $("limitRow").insertBefore(b,$("resetBtn"));
+  $("limitMenu").appendChild(b);
+});
+$("limitBtn").addEventListener("click",function(e){
+  e.stopPropagation();
+  var menu=$("limitMenu"),open=menu.hidden;
+  menu.hidden=!open;
+  this.setAttribute("aria-expanded",open?"true":"false");
+});
+document.addEventListener("click",function(e){
+  if(!$("limitMenu").hidden&&!e.target.closest(".limitwrap"))closeLimitMenu();
 });
 $("resetBtn").addEventListener("click",function(){
-  state.distM=0; state.maxKmh=0; state.elapsedBase=0;
+  state.distM=0; state.elapsedBase=0;
   if(state.startTs)state.startTs=Date.now();
 });
 
@@ -751,7 +909,6 @@ function onPos(pos){
   if(kmh!=null){
     if(kmh<1.5)kmh=0;                       // standstill jitter
     state.targetKmh=clamp(kmh,0,300);
-    if(state.targetKmh>state.maxKmh)state.maxKmh=state.targetKmh;
   }
 }
 function onErr(err){
@@ -801,7 +958,6 @@ $("demoBtn").addEventListener("click",function(){
     // accelerate, cruise, slow for a corner, speed up again
     var base=62+48*Math.sin(demoT/9)+14*Math.sin(demoT/2.7);
     state.targetKmh=clamp(base+(Math.random()*4-2),0,150);
-    if(state.targetKmh>state.maxKmh)state.maxKmh=state.targetKmh;
     state.distM+=state.targetKmh/3.6*0.5;
     state.heading=(state.heading==null?20:state.heading+Math.sin(demoT/6)*2.2+360)%360;
   },500);
@@ -869,6 +1025,8 @@ function lastItemFor(svcId){
   var id=store.last[svcId];
   if(id)for(var i=0;i<store.lists.length;i++)
     if(store.lists[i].id===id&&store.lists[i].svc===svcId)return store.lists[i];
+  for(var j=store.lists.length-1;j>=0;j--)
+    if(store.lists[j].svc===svcId)return store.lists[j];
   return demoFor(svcId);
 }
 
@@ -888,6 +1046,7 @@ SERVICES.forEach(function(s){
 function paintService(){
   document.documentElement.style.setProperty("--svc",curSvc.color);
   SERVICES.forEach(function(x){x.btn.setAttribute("aria-pressed",x===curSvc?"true":"false");});
+  $("svcCurrent").textContent=curSvc.name;
   $("linkInput").placeholder=curSvc.placeholder;
   $("settingsHint").textContent=curSvc.hint;
   $("settingsHint").className="hint";
@@ -905,6 +1064,9 @@ function setPlayingUI(playing){
   $("playBtn").innerHTML=playing?ICON_PAUSE:ICON_PLAY;
   $("playBtn").setAttribute("aria-label",playing?"暫停":"播放");
   $("coverOverlay").setAttribute("aria-label",playing?"暫停":"播放");
+  Array.prototype.forEach.call(document.querySelectorAll(".capsule"),function(c){
+    c.classList.toggle("playing",!!(playing&&curItem&&c.getAttribute("data-id")===curItem.id));
+  });
 }
 function fmtTime(sec){
   if(!isFinite(sec)||sec<0)sec=0;
@@ -921,7 +1083,7 @@ function paintProgress(cur,dur){
   $("timeTot").textContent=fmtTime(dur);
 }
 function paintControls(){
-  var yt=curSvc.id==="ytmusic"&&!!curItem;
+  var yt=curSvc.id==="ytmusic"&&!!curItem&&!ytApiFailed;
   var sp=curSvc.id==="spotify"&&!!curItem&&!spotifyFallback;
   $("musicPanel").classList.toggle("no-custom",!(yt||sp));
   $("prevBtn").disabled=!yt;
@@ -939,6 +1101,16 @@ function showLayer(id){
 
 /* ================= YouTube player (IFrame API) ================= */
 var ytPlayer=null,ytReady=false,ytPending=null,ytWantPlay=false,ytErrStreak=0,ytApiFailed=false;
+/* Key of the item the player's queue actually holds, confirmed by a state
+   event. If it differs from the selected item, transport controls must
+   reload the selected item instead of resuming the stale queue (which is
+   how pressing play on playlist 2 used to jump back to playlist 1). */
+var ytQueueKey=null;
+function itemKey(item){
+  if(!item)return "";
+  return item.svc+"|"+item.kind+"|"+
+    (item.list||item.video||item.uri||item.src||(item.ids?item.ids.join(","):""));
+}
 window.onYouTubeIframeAPIReady=function(){
   ytPlayer=new YT.Player("ytMount",{
     width:"100%",height:"100%",
@@ -946,7 +1118,10 @@ window.onYouTubeIframeAPIReady=function(){
     events:{
       onReady:function(){
         ytReady=true;
-        if(ytPending){var p=ytPending;ytPending=null;loadYtItem(p.item,p.autoplay);}
+        var p=ytPending;ytPending=null;
+        /* Only honour the pending load if it is still the selected item;
+           a stale pending item must never replace the current selection. */
+        if(p&&curItem&&p.item.id===curItem.id)loadYtItem(p.item,p.autoplay);
         else if(curSvc.id==="ytmusic"&&curItem)loadYtItem(curItem,ytWantPlay);
       },
       onStateChange:onYtState,
@@ -1003,6 +1178,11 @@ function loadYtItem(item,autoplay){
   if(thumb){img.style.display="";img.src=thumb;}else{img.style.display="none";img.removeAttribute("src");}
   if(ytApiFailed){ytFallback();return;}
   if(!ytReady){ytPending={item:item,autoplay:autoplay};ytWantPlay=autoplay;return;}
+  /* Kill the previous queue first: if the new load fails or is blocked,
+     nothing plays rather than the old playlist resuming. */
+  ytQueueKey=null;
+  try{ytPlayer.stopVideo();}catch(e){}
+  try{ytPlayer.clearVideo();}catch(e){}
   try{
     if(item.kind==="yt-list"){
       var arg={listType:"playlist",list:item.list,index:0,startSeconds:0};
@@ -1034,11 +1214,29 @@ function refreshYtMeta(){
     }
   }catch(e){}
 }
+function confirmYtQueue(){
+  /* Mark the selected item as the queue the player really holds, but only
+     once the player reports an actual video for it — a bare state event
+     from clearing the old queue must not count as confirmation. */
+  if(!curItem||curSvc.id!=="ytmusic"||ytQueueKey===itemKey(curItem))return;
+  try{
+    var d=ytPlayer.getVideoData()||{};
+    if(!d.video_id)return;
+    if(curItem.kind==="yt-video"&&d.video_id!==curItem.video)return;
+    if(curItem.kind==="yt-queue"&&curItem.ids&&curItem.ids.indexOf(d.video_id)===-1)return;
+    if(curItem.kind==="yt-list"){
+      var pl=ytPlayer.getPlaylist?ytPlayer.getPlaylist():null;
+      if(!pl||!pl.length)return;
+    }
+    ytQueueKey=itemKey(curItem);
+  }catch(e){}
+}
 function onYtState(e){
   if(curSvc.id!=="ytmusic")return;
-  if(e.data===1){ytErrStreak=0;setPlayingUI(true);refreshYtMeta();}
+  if(e.data===1){ytErrStreak=0;confirmYtQueue();setPlayingUI(true);refreshYtMeta();}
   else if(e.data===2||e.data===0){setPlayingUI(false);refreshYtMeta();}
-  else if(e.data===5){setPlayingUI(false);refreshYtMeta();}
+  else if(e.data===5){confirmYtQueue();setPlayingUI(false);refreshYtMeta();}
+  else if(e.data===3){confirmYtQueue();}
 }
 function onYtError(e){
   if(curSvc.id!=="ytmusic")return;
@@ -1048,8 +1246,21 @@ function onYtError(e){
   setTitle($("songTitle").textContent,msg,true);
   setPlayingUI(false);
   ytErrStreak++;
-  if(curItem&&(curItem.kind==="yt-list"||curItem.kind==="yt-queue")&&ytErrStreak<=4&&ytReady){
-    setTimeout(function(){try{ytPlayer.nextVideo();}catch(err){}},800);
+  /* Auto-skip only within a confirmed queue for the selected item, and
+     only if the player is still on the video that errored — otherwise a
+     stale queue could start playing the previous playlist. */
+  var errVid=null;
+  try{errVid=(ytPlayer.getVideoData()||{}).video_id||null;}catch(err){}
+  if(curItem&&(curItem.kind==="yt-list"||curItem.kind==="yt-queue")&&
+     ytErrStreak<=4&&ytReady&&ytQueueKey===itemKey(curItem)){
+    setTimeout(function(){
+      if(curSvc.id!=="ytmusic"||ytQueueKey!==itemKey(curItem))return;
+      try{
+        var nowVid=(ytPlayer.getVideoData()||{}).video_id||null;
+        if(errVid&&nowVid&&nowVid!==errVid)return;
+        ytPlayer.nextVideo();
+      }catch(err){}
+    },800);
   }
 }
 $("coverImg").addEventListener("error",function(){this.style.display="none";});
@@ -1057,6 +1268,7 @@ $("coverOverlay").addEventListener("click",function(){togglePlay();});
 
 /* ================= Spotify player (Embed iFrame API) ================= */
 var spotifyCtrl=null,spotifyReady=false,spotifyApiLoading=false,spotifyFallback=false;
+var spotifyApiRef=null,spotifyCreating=false,spotifyWantPlay=false,spotifyQueueUri=null;
 var spotifyPos={cur:0,dur:0,paused:true,at:0};
 function loadSpotifyItem(item,autoplay){
   showLayer("spotifyLayer");
@@ -1064,11 +1276,15 @@ function loadSpotifyItem(item,autoplay){
   paintProgress(0,0);
   setTitle(item.name,"Spotify"+(item.demo?" · 示範歌單，點「換歌單」貼你的":""));
   if(spotifyFallback){mountEmbed(item);return;}
+  spotifyWantPlay=!!autoplay;
   ensureSpotifyApi();
   if(spotifyReady&&spotifyCtrl){
     try{
       spotifyCtrl.loadUri(item.uri);
-      if(autoplay)setTimeout(function(){try{spotifyCtrl.play();}catch(e){}},450);
+      spotifyQueueUri=item.uri;
+      if(autoplay)setTimeout(function(){
+        if(curSvc.id==="spotify"&&curItem===item){try{spotifyCtrl.play();}catch(e){}}
+      },450);
     }catch(e){}
   }
   setTimeout(function(){
@@ -1077,25 +1293,43 @@ function loadSpotifyItem(item,autoplay){
     }
   },7000);
 }
+function createSpotifyController(){
+  if(!spotifyApiRef||spotifyCreating||spotifyReady)return;
+  spotifyCreating=true;
+  /* fresh mount each time: createController replaces the element with an
+     iframe, and a destroyed controller takes its iframe with it */
+  var layer=$("spotifyLayer");layer.innerHTML="";
+  var mount=document.createElement("div");
+  mount.id="spotifyMount";mount.style.cssText="position:absolute;inset:0";
+  layer.appendChild(mount);
+  var uri=(curItem&&curItem.uri)||DEMO_SPOTIFY.uri;
+  spotifyApiRef.createController(mount,{uri:uri,width:"100%",height:"100%"},function(ctrl){
+    spotifyCtrl=ctrl;spotifyReady=true;spotifyCreating=false;
+    ctrl.addListener("playback_update",function(e){
+      if(curSvc.id!=="spotify")return;
+      spotifyPos={cur:e.data.position/1000,dur:e.data.duration/1000,paused:e.data.isPaused,at:Date.now()};
+      setPlayingUI(!e.data.isPaused);
+    });
+    ctrl.addListener("ready",function(){
+      if(curSvc.id==="spotify"&&curItem){
+        if(curItem.uri!==uri){try{ctrl.loadUri(curItem.uri);}catch(e){}}
+        spotifyQueueUri=curItem.uri;
+        if(spotifyWantPlay)setTimeout(function(){
+          if(curSvc.id==="spotify"){try{ctrl.play();}catch(e){}}
+        },450);
+      }
+      paintControls();
+    });
+  });
+}
 function ensureSpotifyApi(){
-  if(spotifyApiLoading||spotifyReady)return;
+  if(spotifyReady||spotifyCreating)return;
+  if(spotifyApiRef){createSpotifyController();return;}
+  if(spotifyApiLoading)return;
   spotifyApiLoading=true;
   window.onSpotifyIframeApiReady=function(IFrameAPI){
-    var uri=(curItem&&curItem.uri)||DEMO_SPOTIFY.uri;
-    IFrameAPI.createController($("spotifyMount"),{uri:uri,width:"100%",height:"100%"},function(ctrl){
-      spotifyCtrl=ctrl;spotifyReady=true;
-      ctrl.addListener("playback_update",function(e){
-        if(curSvc.id!=="spotify")return;
-        spotifyPos={cur:e.data.position/1000,dur:e.data.duration/1000,paused:e.data.isPaused,at:Date.now()};
-        setPlayingUI(!e.data.isPaused);
-      });
-      ctrl.addListener("ready",function(){
-        if(curSvc.id==="spotify"&&curItem&&curItem.uri!==uri){
-          try{ctrl.loadUri(curItem.uri);}catch(e){}
-        }
-        paintControls();
-      });
-    });
+    spotifyApiRef=IFrameAPI;
+    createSpotifyController();
   };
   var s=document.createElement("script");
   s.src="https://open.spotify.com/embed/iframe-api/v1";
@@ -1115,7 +1349,31 @@ function mountEmbed(item){
 }
 
 /* ================= load / switch ================= */
+/* Silence every player before loading anything new, so two playlists or
+   two services can never sound at once. Embed iframes (Apple Music, KKBOX,
+   Spotify/YouTube fallbacks) have no pause API — removing the iframe is
+   the only reliable stop, merely hiding the layer keeps the audio going. */
+function stopAllPlayers(exceptSvc){
+  if(ytReady){
+    try{ytPlayer.stopVideo();}catch(e){}
+    try{ytPlayer.clearVideo();}catch(e){}
+  }
+  if(ytApiFailed)$("ytMount").innerHTML="";
+  ytPending=null;ytWantPlay=false;ytErrStreak=0;ytQueueKey=null;
+  if(spotifyCtrl){
+    try{spotifyCtrl.pause();}catch(e){}
+    if(exceptSvc!=="spotify"&&typeof spotifyCtrl.destroy==="function"){
+      try{spotifyCtrl.destroy();}catch(e){}
+      spotifyCtrl=null;spotifyReady=false;
+      $("spotifyLayer").innerHTML="";
+    }
+  }
+  spotifyWantPlay=false;spotifyQueueUri=null;
+  spotifyPos={cur:0,dur:0,paused:true,at:0};
+  $("embedLayer").innerHTML="";
+}
 function loadItem(item,autoplay){
+  stopAllPlayers(item?item.svc:null);
   curItem=item;
   if(item&&!item.demo){store.last[item.svc]=item.id;persist();}
   setPlayingUI(false);
@@ -1136,45 +1394,58 @@ function loadItem(item,autoplay){
   paintControls();
   renderCapsules();
 }
-function pauseOthers(exceptSvc){
-  if(exceptSvc!=="ytmusic"&&ytReady){try{ytPlayer.pauseVideo();}catch(e){}}
-  if(exceptSvc!=="spotify"&&spotifyCtrl){try{spotifyCtrl.pause();}catch(e){}}
-}
 function selectService(svc,autoplay){
-  pauseOthers(svc.id);
   curSvc=svc;store.svc=svc.id;persist();
   paintService();
   loadItem(lastItemFor(svc.id),!!autoplay);
 }
 function playSavedItem(item){
-  pauseOthers(item.svc);
   curSvc=svcById(item.svc);store.svc=item.svc;persist();
   paintService();
   loadItem(item,true);
 }
 
 /* ---------- transport controls ---------- */
+/* Transport always acts on the selected item. If the player's queue does
+   not (yet) hold the selected playlist, reload that playlist instead of
+   resuming whatever stale queue is still inside the player. */
+function ytQueueIsSelected(){return !!curItem&&ytQueueKey===itemKey(curItem);}
+function reloadSelectedYt(){
+  if(!curItem)return;
+  loadYtItem(curItem,true);
+  try{ytPlayer.playVideo();}catch(e){}
+}
 function togglePlay(){
   if(curSvc.id==="ytmusic"){
+    if(!curItem)return;
+    if(ytApiFailed){loadYtItem(curItem,false);return;}
     if(!ytReady){ytWantPlay=true;if(ytPending)ytPending.autoplay=true;return;}
     try{
       var st=ytPlayer.getPlayerState();
-      if(st===1)ytPlayer.pauseVideo();else ytPlayer.playVideo();
+      if(st===1){ytWantPlay=false;ytPlayer.pauseVideo();}
+      else if(!ytQueueIsSelected())reloadSelectedYt();
+      else{ytWantPlay=true;ytPlayer.playVideo();}
     }catch(e){}
-  }else if(curSvc.id==="spotify"&&spotifyCtrl){
+  }else if(curSvc.id==="spotify"){
+    if(!curItem)return;
+    if(spotifyFallback){mountEmbed(curItem);setPlayingUI(false);return;}
+    if(!spotifyCtrl){spotifyWantPlay=true;ensureSpotifyApi();return;}
+    if(spotifyQueueUri!==curItem.uri){loadSpotifyItem(curItem,true);return;}
     try{spotifyCtrl.togglePlay();}catch(e){}
   }
 }
 $("playBtn").addEventListener("click",togglePlay);
 $("prevBtn").addEventListener("click",function(){
-  if(curSvc.id!=="ytmusic"||!ytReady)return;
+  if(curSvc.id!=="ytmusic"||!ytReady||!curItem)return;
+  if(!ytQueueIsSelected()){reloadSelectedYt();return;}
   try{
     if(ytPlayer.getCurrentTime()>3)ytPlayer.seekTo(0,true);
     else ytPlayer.previousVideo();
   }catch(e){}
 });
 $("nextBtn").addEventListener("click",function(){
-  if(curSvc.id!=="ytmusic"||!ytReady)return;
+  if(curSvc.id!=="ytmusic"||!ytReady||!curItem)return;
+  if(!ytQueueIsSelected()){reloadSelectedYt();return;}
   try{ytPlayer.nextVideo();}catch(e){}
 });
 $("shuffleBtn").addEventListener("click",function(){
@@ -1196,6 +1467,7 @@ $("repeatBtn").addEventListener("click",function(){
   }
   function seekRatio(ratio){
     if(curSvc.id==="ytmusic"&&ytReady){
+      if(!ytQueueIsSelected()){reloadSelectedYt();return;}
       try{var d=ytPlayer.getDuration();if(d>0)ytPlayer.seekTo(d*ratio,true);}catch(e){}
     }else if(curSvc.id==="spotify"&&spotifyCtrl&&spotifyPos.dur>0){
       try{spotifyCtrl.seek(spotifyPos.dur*ratio);}catch(e){}
@@ -1221,17 +1493,49 @@ setInterval(function(){
 },450);
 
 /* ---------- saved playlists: capsules + settings list ---------- */
+function toggleCurrent(item){
+  /* Tapping the playlist that is already selected pauses/resumes it
+     (embed players without a pause API are remounted stopped). */
+  if(item.svc==="ytmusic"&&ytApiFailed){loadYtItem(item,false);return;}
+  if(item.svc==="spotify"&&spotifyFallback){mountEmbed(item);setPlayingUI(false);return;}
+  if(item.svc==="apple"||item.svc==="kkbox"){mountEmbed(item);setPlayingUI(false);return;}
+  togglePlay();
+}
+function removeItem(item){
+  var wasCurrent=!!(curItem&&curItem.id===item.id);
+  store.lists=store.lists.filter(function(x){return x.id!==item.id;});
+  if(store.last[item.svc]===item.id)delete store.last[item.svc];
+  persist();renderSaved();renderCapsules();
+  /* Removing the playlist that is playing stops it and falls back to the
+     next saved playlist for this service (paused). Removing some other
+     playlist leaves current playback untouched. */
+  if(wasCurrent)loadItem(lastItemFor(curSvc.id),false);
+}
 function renderCapsules(){
   var box=$("capsules");box.innerHTML="";
   box.hidden=store.lists.length===0;
   store.lists.slice(0,8).forEach(function(item){
-    var b=document.createElement("button");
-    b.className="capsule";
-    b.style.setProperty("--c",svcById(item.svc).color);
-    b.setAttribute("aria-pressed",curItem&&curItem.id===item.id?"true":"false");
-    b.innerHTML='<span class="dot"></span><span>'+esc(item.name)+'</span>';
-    b.addEventListener("click",function(){playSavedItem(item);});
-    box.appendChild(b);
+    var active=!!(curItem&&curItem.id===item.id);
+    var wrap=document.createElement("div");
+    wrap.className="capsule"+(active?" active":"")+(active&&isPlaying?" playing":"");
+    wrap.setAttribute("data-id",item.id);
+    wrap.style.setProperty("--c",svcById(item.svc).color);
+    var main=document.createElement("button");
+    main.className="capsule-main";
+    main.setAttribute("aria-pressed",active?"true":"false");
+    main.title=active?"點一下暫停 / 繼續":"播放 "+item.name;
+    main.innerHTML='<span class="dot"></span><span class="nm">'+esc(item.name)+'</span>';
+    main.addEventListener("click",function(){
+      if(curItem&&curItem.id===item.id)toggleCurrent(item);
+      else playSavedItem(item);
+    });
+    var x=document.createElement("button");
+    x.className="capsule-x";x.textContent="✕";
+    x.setAttribute("aria-label","移除歌單 "+item.name);
+    x.title="移除這個歌單";
+    x.addEventListener("click",function(e){e.stopPropagation();removeItem(item);});
+    wrap.appendChild(main);wrap.appendChild(x);
+    box.appendChild(wrap);
   });
 }
 function renderSaved(){
@@ -1253,12 +1557,7 @@ function renderSaved(){
     var del=document.createElement("button");
     del.className="del";del.setAttribute("aria-label","刪除 "+item.name);
     del.textContent="✕";
-    del.addEventListener("click",function(){
-      store.lists=store.lists.filter(function(x){return x.id!==item.id;});
-      if(store.last[item.svc]===item.id)delete store.last[item.svc];
-      persist();renderSaved();renderCapsules();
-      if(curItem&&curItem.id===item.id)loadItem(lastItemFor(curSvc.id),false);
-    });
+    del.addEventListener("click",function(){removeItem(item);});
     row.appendChild(play);row.appendChild(del);
     box.appendChild(row);
   });
@@ -1317,7 +1616,7 @@ function loadFromInput(){
     hint.textContent="這個連結看不懂，請確認複製的是歌單／歌曲的「分享連結」（YouTube Music、Spotify、Apple Music、KKBOX 都可以）。";
     hint.className="hint err";return;
   }
-  parsed.id="u-"+Date.now().toString(36);
+  parsed.id="u-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   parsed.name=$("nameInput").value.trim()||defaultName(parsed);
   var item=upsertItem(parsed);
   $("linkInput").value="";$("nameInput").value="";
