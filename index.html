@@ -160,47 +160,82 @@
     font-size:11px;font-weight:700;line-height:1}
   .capsule-x:active{color:#fff;background:color-mix(in srgb,var(--c) 55%, transparent);transform:scale(.92)}
 
-  .stage{flex:1;min-height:0;margin:10px 14px 0;border-radius:18px;border:1px solid var(--line);
-    background:#000;overflow:hidden;position:relative;container-type:size;
-    box-shadow:0 16px 38px rgba(0,0,0,.55),0 0 34px color-mix(in srgb,var(--svc) 22%, transparent)}
+  /* Ambient cover colours: JS samples the album art's dominant hue and
+     sets --amb-h/--amb-s on the stage; every gradient below derives
+     from them, so the stage background is a smooth deep tint of the
+     cover itself — never a blurred copy of the artwork. */
+  @property --amb-h{syntax:"<number>";inherits:true;initial-value:222}
+  @property --amb-s{syntax:"<percentage>";inherits:true;initial-value:30%}
+  .stage{flex:1;min-height:0;margin:10px 14px 0;border-radius:18px;
+    border:1px solid rgba(255,255,255,.09);
+    background:#05070c;overflow:hidden;position:relative;container-type:size;
+    --amb-h:222;--amb-s:30%;
+    transition:--amb-h .9s ease,--amb-s .9s ease;
+    box-shadow:0 16px 38px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
   .layer{position:absolute;inset:0}
   .layer[hidden]{display:none}
   .layer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   /* YouTube frame: exact 16:9 box centred in the stage, whole frame
      visible (ad skip button never cropped). The API replaces #ytMount
      with an iframe of the same id, the fallback nests one inside it —
-     both shapes get the same centred sizing. Blurred cover art behind
-     fills whatever stage area the frame does not cover, so there is
-     never a big black bar on one side. */
+     both shapes get the same centred sizing. The ambient gradient
+     behind fills whatever stage area the frame does not cover. */
   #ytMount{position:absolute;inset:0}
   iframe#ytMount,#ytMount iframe{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);
     width:100%;height:100%;
     width:min(100cqw,177.78cqh);height:min(56.25cqw,100cqh)}
-  .cover-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
-    filter:blur(26px) saturate(1.25) brightness(.5);transform:scale(1.18)}
-  /* Album art stays centred on stage while playing (the raw video frame
-     puts art tracks off to one side); tap toggles play/pause, the 影片
-     pill reveals the actual video when wanted. */
-  .cover-overlay{position:absolute;inset:0;width:100%;padding:0;border:0;background:transparent;cursor:pointer;
-    transition:opacity .35s ease}
-  .cover-overlay img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;
-    filter:drop-shadow(0 10px 28px rgba(0,0,0,.55))}
-  .cover-shade{position:absolute;inset:0;transition:opacity .35s ease;
-    background:linear-gradient(180deg,rgba(4,6,10,.08),rgba(4,6,10,.42) 78%,rgba(4,6,10,.66))}
-  .music-panel.playing .cover-shade{opacity:.18}
+  /* Ambient backdrop: a deep, even gradient in the cover's dominant
+     hue with a soft light pool behind the artwork and a vignette at
+     the edges. No image is repeated or blurred, so there are no
+     ghost shapes or hard seams anywhere on the stage. */
+  .cover-ambient{position:absolute;inset:0;
+    background:
+      radial-gradient(95% 130% at 50% 34%,
+        hsl(var(--amb-h) var(--amb-s) 30% / .55),
+        hsl(var(--amb-h) var(--amb-s) 16% / 0) 62%),
+      linear-gradient(165deg,
+        hsl(var(--amb-h) calc(var(--amb-s) * .92) 17%),
+        hsl(var(--amb-h) calc(var(--amb-s) * .78) 10%) 54%,
+        hsl(var(--amb-h) calc(var(--amb-s) * .62) 6%))}
+  .cover-ambient::after{content:"";position:absolute;inset:0;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.055),transparent 32%),
+      radial-gradient(118% 118% at 50% 44%,transparent 56%,rgba(0,0,0,.52) 100%)}
+  /* The square album cover itself, centred like a car-media player:
+     JS crops the artwork out of the video thumbnail (art tracks put
+     it off to one side of the frame) and hands us a true square.
+     Tap toggles play/pause; the 影片 pill reveals the raw video. */
+  .cover-overlay{position:absolute;inset:0;width:100%;padding:0;border:0;background:transparent;
+    cursor:pointer;display:grid;place-items:center;animation:overlayIn .4s ease}
+  @keyframes overlayIn{from{opacity:0}to{opacity:1}}
+  .cover-frame{position:relative;display:block;
+    width:min(80cqh,80cqw,340px);aspect-ratio:1;
+    border-radius:clamp(10px,3.4cqh,18px);overflow:hidden;background:#0a0e16;
+    box-shadow:0 22px 48px rgba(0,0,0,.58),0 5px 16px rgba(0,0,0,.45),
+      0 0 72px hsl(var(--amb-h) var(--amb-s) 34% / .34),
+      inset 0 0 0 1px rgba(255,255,255,.10);
+    transition:transform .5s cubic-bezier(.22,.9,.28,1),filter .5s ease}
+  .cover-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .cover-frame img.swap{animation:coverIn .55s cubic-bezier(.22,.9,.28,1)}
+  @keyframes coverIn{from{opacity:0;transform:scale(1.045)}to{opacity:1;transform:scale(1)}}
+  /* Paused artwork settles back a touch, playing artwork comes forward */
+  .music-panel:not(.playing) .cover-frame{transform:scale(.935);filter:saturate(.9) brightness(.9)}
   .cover-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-    width:74px;height:74px;border-radius:50%;display:grid;place-items:center;color:#fff;
-    background:color-mix(in srgb,var(--svc) 88%, #000);
-    box-shadow:0 0 0 6px rgba(255,255,255,.14),0 14px 36px rgba(0,0,0,.55),
-      0 0 34px color-mix(in srgb,var(--svc) 65%, transparent);
+    width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff;
+    background:rgba(8,10,16,.52);border:1px solid rgba(255,255,255,.28);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    box-shadow:0 12px 30px rgba(0,0,0,.5);
     transition:opacity .3s ease,transform .3s ease}
-  .cover-play svg{width:32px;height:32px;fill:currentColor;margin-left:4px}
+  .cover-play svg{width:25px;height:25px;fill:currentColor;margin-left:3px}
   .music-panel.playing .cover-play{opacity:0;transform:translate(-50%,-50%) scale(.82);pointer-events:none}
-  .stage.video-mode .cover-overlay{opacity:0;pointer-events:none}
-  .music-panel.playing .stage.no-cover .cover-overlay{opacity:0;pointer-events:none}
-  .stage-view-btn{position:absolute;top:10px;right:10px;z-index:4;min-height:32px;padding:5px 13px;
-    border-radius:999px;background:rgba(4,6,10,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
-    font-size:12px;font-weight:800;letter-spacing:.08em;backdrop-filter:blur(6px)}
+  .stage.video-mode .cover-overlay{display:none}
+  .stage.no-cover .cover-frame,.cover-frame:has(img:not([src])){visibility:hidden}
+  .stage-view-btn{position:absolute;top:8px;right:8px;z-index:4;min-height:26px;padding:3px 11px;
+    border-radius:999px;background:rgba(8,10,16,.46);border:1px solid rgba(255,255,255,.17);
+    color:rgba(255,255,255,.94);font-size:11px;font-weight:700;letter-spacing:.16em;
+    backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+    box-shadow:0 4px 14px rgba(0,0,0,.32);transition:background .25s ease,border-color .25s ease}
+  .stage-view-btn:hover{background:rgba(8,10,16,.66);border-color:rgba(255,255,255,.3)}
   .stage-view-btn[hidden]{display:none}
   .stage-view-btn:active{transform:scale(.95)}
   .stage-badge{position:absolute;top:10px;left:10px;z-index:3;padding:4px 11px;border-radius:999px;
@@ -351,17 +386,67 @@
   .rotate-hint{display:none}
 
   /* ---------- portrait / narrow ---------- */
+  /* ---------- portrait: speed top half, music bottom half ----------
+     One screen, no scrolling. Every rule is scoped to a body that is
+     NOT in forced-rotation mode, so the landscape left/right layout
+     and the rotation behaviour are completely untouched. */
   @media (orientation:portrait){
-    body{overflow:auto;overflow-x:hidden}
-    .dash{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto auto}
-    .gauge{height:min(46vh,92vw)}
-    .stage{flex:none;aspect-ratio:16/10;min-height:210px}
-    .rotate-hint{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
-      min-height:52px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(34,211,238,.5);
-      color:#a5f3fc;font-weight:700;font-size:15.5px;background:rgba(34,211,238,.07);text-align:center}
-    .rotate-hint:active{transform:scale(.98)}
-    .dash{gap:10px}
-    .rotate-hint{order:-1}
+    body:not(.rot-cw):not(.rot-ccw){overflow:hidden}
+    body:not(.rot-cw):not(.rot-ccw) .dash{
+      height:100dvh;min-height:0;grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:8px;
+      padding:calc(8px + env(safe-area-inset-top,0px)) calc(8px + env(safe-area-inset-right,0px))
+              calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))
+              calc(8px + env(safe-area-inset-left,0px))}
+    body:not(.rot-cw):not(.rot-ccw) .rotate-hint{display:none}
+    /* top half: one compact strip, gauge fills what is left */
+    body:not(.rot-cw):not(.rot-ccw) .strip{padding:7px 10px 0;gap:6px;flex-wrap:nowrap}
+    body:not(.rot-cw):not(.rot-ccw) .strip .spacer{min-width:0}
+    body:not(.rot-cw):not(.rot-ccw) .clock{font-size:19px;white-space:nowrap}
+    body:not(.rot-cw):not(.rot-ccw) .clock small{display:none}
+    body:not(.rot-cw):not(.rot-ccw) .pill{min-height:28px;font-size:11px;padding:3px 8px;min-width:0}
+    body:not(.rot-cw):not(.rot-ccw) #gpsText{overflow:hidden;text-overflow:ellipsis}
+    body:not(.rot-cw):not(.rot-ccw) .iconbtn{min-height:32px;min-width:32px;padding:3px 8px;
+      font-size:12px;white-space:nowrap}
+    body:not(.rot-cw):not(.rot-ccw) .gauge-wrap{padding:0 6px;min-height:0}
+    body:not(.rot-cw):not(.rot-ccw) .gauge{height:min(100%,76vw)}
+    body:not(.rot-cw):not(.rot-ccw) .speed{font-size:clamp(54px,12vh,108px)}
+    body:not(.rot-cw):not(.rot-ccw) .unit{font-size:12.5px;margin-top:0}
+    body:not(.rot-cw):not(.rot-ccw) .heading{font-size:13px;margin-top:4px}
+    body:not(.rot-cw):not(.rot-ccw) .startbox{gap:8px}
+    body:not(.rot-cw):not(.rot-ccw) .startbox p{display:none}
+    body:not(.rot-cw):not(.rot-ccw) .bigstart{min-height:48px;padding:10px 24px;font-size:17px}
+    body:not(.rot-cw):not(.rot-ccw) .ghost{min-height:38px;padding:6px 14px;font-size:13px}
+    body:not(.rot-cw):not(.rot-ccw) .stats{gap:7px;padding:0 10px}
+    body:not(.rot-cw):not(.rot-ccw) .stat{padding:4px 8px 5px;border-radius:12px}
+    body:not(.rot-cw):not(.rot-ccw) .stat .k{font-size:10.5px}
+    body:not(.rot-cw):not(.rot-ccw) .stat .v{font-size:18px}
+    body:not(.rot-cw):not(.rot-ccw) .limitrow{flex-wrap:nowrap;gap:7px;padding:6px 10px 8px;
+      justify-content:flex-end}
+    body:not(.rot-cw):not(.rot-ccw) .limitrow .lab{display:none}
+    body:not(.rot-cw):not(.rot-ccw) .limitrow .chip{flex:none;min-width:0;min-height:32px;
+      padding:4px 15px;font-size:13px;border-radius:10px;white-space:nowrap}
+    body:not(.rot-cw):not(.rot-ccw) .chip.reset{margin-left:0}
+    body:not(.rot-cw):not(.rot-ccw) .limit-menu{left:auto;right:0}
+    /* bottom half: service row, capsules, cover stage, title,
+       progress and controls all inside the half */
+    body:not(.rot-cw):not(.rot-ccw) .svc-row{padding:8px 10px 0;gap:7px}
+    body:not(.rot-cw):not(.rot-ccw) .capsules{padding:7px 10px 0;gap:5px}
+    body:not(.rot-cw):not(.rot-ccw) .capsule{height:28px;font-size:12px;padding-left:10px}
+    body:not(.rot-cw):not(.rot-ccw) .capsule-x{width:21px;height:21px}
+    body:not(.rot-cw):not(.rot-ccw) .stage{flex:1;min-height:0;margin:8px 10px 0}
+    body:not(.rot-cw):not(.rot-ccw) .disc{display:none}
+    body:not(.rot-cw):not(.rot-ccw) .stage-empty{gap:6px;padding:10px}
+    body:not(.rot-cw):not(.rot-ccw) .stage-empty p{font-size:12.5px;line-height:1.5}
+    body:not(.rot-cw):not(.rot-ccw) .now{padding:8px 14px 0}
+    body:not(.rot-cw):not(.rot-ccw) .song-title{font-size:19px}
+    body:not(.rot-cw):not(.rot-ccw) .song-sub{font-size:12px;margin-top:1px}
+    body:not(.rot-cw):not(.rot-ccw) .progress-row{padding:2px 14px 0;gap:9px}
+    body:not(.rot-cw):not(.rot-ccw) .ptrack{height:22px}
+    body:not(.rot-cw):not(.rot-ccw) .controls{gap:14px;padding:2px 10px 10px}
+    body:not(.rot-cw):not(.rot-ccw) .cbtn.play{width:64px;height:64px}
+    body:not(.rot-cw):not(.rot-ccw) .cbtn.step{width:50px;height:50px}
+    body:not(.rot-cw):not(.rot-ccw) .cbtn.side{width:40px;height:40px}
+    body:not(.rot-cw):not(.rot-ccw) .cover-play{width:52px;height:52px}
   }
   @media (max-width:760px) and (orientation:landscape){
     .svc{font-size:12.5px}
@@ -434,7 +519,8 @@
     .cbtn.play{width:62px;height:62px}
     .cbtn.step{width:50px;height:50px}
     .cbtn.side{width:40px;height:40px}
-    .cover-play{width:60px;height:60px}
+    .cover-play{width:50px;height:50px}
+    .cover-play svg{width:21px;height:21px}
   }
   /* very narrow landscape: service names give way to icons so the row
      still fits without overlap */
@@ -478,7 +564,7 @@
   body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:64px;height:64px}
   body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
   body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
-  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:62px;height:62px}
+  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:52px;height:52px}
   body.rot-cw .strip,body.rot-ccw .strip{padding-top:8px;flex-wrap:nowrap}
   body.rot-cw .pill,body.rot-ccw .pill{font-size:11.5px;padding:3px 8px}
   body.rot-cw .iconbtn,body.rot-ccw .iconbtn{padding:6px 8px;min-width:36px;white-space:nowrap}
@@ -549,7 +635,7 @@
   body.rot-cw .cbtn.play,body.rot-ccw .cbtn.play{width:62px;height:62px}
   body.rot-cw .cbtn.step,body.rot-ccw .cbtn.step{width:50px;height:50px}
   body.rot-cw .cbtn.side,body.rot-ccw .cbtn.side{width:40px;height:40px}
-  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:60px;height:60px}
+  body.rot-cw .cover-play,body.rot-ccw .cover-play{width:50px;height:50px}
   /* Safety net against double rotation: if the viewport is already
      landscape, forced-rotation transforms never apply, even if the
      JS class clear is delayed or an orientation event is missed. */
@@ -558,7 +644,8 @@
       position:static;width:auto;height:100dvh;min-height:0;transform:none}
   }
   @media (prefers-reduced-motion:reduce){
-    .disc,.over-banner.show,.capsule.playing .dot{animation:none}
+    .disc,.over-banner.show,.capsule.playing .dot,.cover-frame img.swap,.cover-overlay{animation:none}
+    .cover-frame,.stage{transition:none}
   }
 </style>
 </head>
@@ -624,11 +711,10 @@
 
     <div class="stage" id="stage">
       <div class="layer" id="ytLayer">
-        <img class="cover-bg" id="coverBg" alt="" aria-hidden="true">
+        <div class="cover-ambient" aria-hidden="true"></div>
         <div id="ytMount"></div>
         <button class="cover-overlay" id="coverOverlay" aria-label="播放">
-          <img id="coverImg" alt="">
-          <span class="cover-shade"></span>
+          <span class="cover-frame"><img id="coverImg" alt=""></span>
           <span class="cover-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
         </button>
       </div>
@@ -1176,25 +1262,158 @@ function showLayer(id){
 var ytPlayer=null,ytReady=false,ytPending=null,ytWantPlay=false,ytErrStreak=0,ytApiFailed=false;
 /* Centred album art is the default stage visual; "video" reveals the
    raw YouTube frame (MV picture, ad skip button). */
-var stageView="cover",currentCoverSrc="";
+var stageView="cover",currentCoverSrc="",coverToken=0;
+/* The stage shows a true square album cover, centred, over an ambient
+   gradient in the cover's dominant hue. Video thumbnails are not
+   square — art tracks park the artwork on one side of a black frame,
+   MV stills fill the whole frame — so the artwork is located and
+   cropped out on a canvas before it is shown. Nothing is blurred or
+   repeated behind it, so the backdrop stays one smooth gradient. */
+function coverCandidates(src){
+  var m=src.match(/i\.ytimg\.com\/vi\/([\w-]+)\//);
+  if(!m)return [src];
+  /* Prefer the sharpest thumbnail that actually exists; missing sizes
+     answer with a 120x90 placeholder, which the loader rejects. */
+  return ["maxresdefault","sddefault","hqdefault"].map(function(s){
+    return "https://i.ytimg.com/vi/"+m[1]+"/"+s+".jpg";
+  });
+}
+function loadCoverImage(urls,idx,done){
+  if(idx>=urls.length){done(null);return;}
+  var im=new Image();
+  im.crossOrigin="anonymous";
+  im.onload=function(){
+    if(im.naturalWidth>=160||urls.length===1)done(im);
+    else loadCoverImage(urls,idx+1,done);
+  };
+  im.onerror=function(){loadCoverImage(urls,idx+1,done);};
+  im.src=urls[idx];
+}
+/* Locate the artwork inside the thumbnail. Returns the square crop
+   {x,y,size} in source pixels: the artwork's own bounding box when it
+   sits inside a black frame, otherwise a centred square. */
+function findArtSquare(im){
+  var W=im.naturalWidth,H=im.naturalHeight;
+  var sw=Math.min(192,W),sh=Math.max(1,Math.round(H*sw/W));
+  var cv=document.createElement("canvas");cv.width=sw;cv.height=sh;
+  var ctx=cv.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(im,0,0,sw,sh);
+  var px=ctx.getImageData(0,0,sw,sh).data;
+  var colHit=new Array(sw).fill(0),rowHit=new Array(sh).fill(0);
+  for(var y=0;y<sh;y++)for(var x=0;x<sw;x++){
+    var i=(y*sw+x)*4;
+    if(Math.max(px[i],px[i+1],px[i+2])>42){colHit[x]++;rowHit[y]++;}
+  }
+  function span(hits,total,need){
+    var a=-1,b=-1;
+    for(var k=0;k<hits.length;k++)if(hits[k]/total>need){if(a<0)a=k;b=k;}
+    return a<0?null:[a,b];
+  }
+  var cs=span(colHit,sh,0.08),rs=span(rowHit,sw,0.08);
+  var sx=W/sw,sy=H/sh,crop=null;
+  if(cs&&rs){
+    var bx=cs[0]*sx,bw=(cs[1]-cs[0]+1)*sx,by=rs[0]*sy,bh=(rs[1]-rs[0]+1)*sy;
+    var aspect=bw/bh;
+    if(bw>=W*0.34&&bh>=H*0.34){
+      if(aspect>0.78&&aspect<1.28&&bw<W*0.94){
+        /* Artwork parked in a black frame: crop its bounding box,
+           squared up around its centre. */
+        var size=Math.min(Math.max(bw,bh),W,H);
+        crop={x:clamp(bx+bw/2-size/2,0,W-size),y:clamp(by+bh/2-size/2,0,H-size),size:size};
+      }else{
+        /* Full-frame still or letterboxed frame: centred square
+           inside the picture area (black bars excluded). */
+        var s2=Math.min(bw,bh);
+        crop={x:bx+(bw-s2)/2,y:by+(bh-s2)/2,size:s2};
+      }
+    }
+  }
+  if(!crop){
+    var s3=Math.min(W,H);
+    crop={x:(W-s3)/2,y:(H-s3)/2,size:s3};
+  }
+  return crop;
+}
+/* Dominant hue of the cropped artwork, saturation-weighted so a
+   white cover with red type reads as red, not pink-grey. */
+function artHue(im,crop){
+  var n=36,cv=document.createElement("canvas");cv.width=n;cv.height=n;
+  var ctx=cv.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(im,crop.x,crop.y,crop.size,crop.size,0,0,n,n);
+  var px=ctx.getImageData(0,0,n,n).data;
+  var vx=0,vy=0,wSum=0,sSum=0;
+  for(var i=0;i<px.length;i+=4){
+    var r=px[i]/255,g=px[i+1]/255,b=px[i+2]/255;
+    var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+    if(d<0.04)continue;
+    var l=(mx+mn)/2,s=l>0.5?d/(2-mx-mn):d/(mx+mn),h;
+    if(mx===r)h=((g-b)/d+(g<b?6:0))*60;
+    else if(mx===g)h=((b-r)/d+2)*60;
+    else h=((r-g)/d+4)*60;
+    var w=Math.pow(s,1.5)*Math.max(0.12,1-Math.abs(l-0.5)*1.5);
+    vx+=Math.cos(h*Math.PI/180)*w;vy+=Math.sin(h*Math.PI/180)*w;
+    wSum+=w;sSum+=s*w;
+  }
+  if(wSum<0.6)return null; /* near-greyscale artwork: keep neutral slate */
+  var hue=(Math.atan2(vy,vx)*180/Math.PI+360)%360;
+  var sat=clamp((sSum/wSum)*118,34,70);
+  return {h:Math.round(hue),s:Math.round(sat)};
+}
+function applyCover(im,src){
+  var img=$("coverImg"),stage=$("stage");
+  var done=false;
+  if(im){
+    try{
+      var crop=findArtSquare(im);
+      var out=Math.min(720,Math.round(crop.size));
+      var cv=document.createElement("canvas");cv.width=out;cv.height=out;
+      cv.getContext("2d").drawImage(im,crop.x,crop.y,crop.size,crop.size,0,0,out,out);
+      img.src=cv.toDataURL("image/jpeg",0.92);
+      var amb=artHue(im,crop);
+      if(amb){
+        stage.style.setProperty("--amb-h",amb.h);
+        stage.style.setProperty("--amb-s",amb.s+"%");
+      }else{
+        stage.style.setProperty("--amb-h",222);
+        stage.style.setProperty("--amb-s","20%");
+      }
+      done=true;
+    }catch(e){/* canvas blocked: fall through to the raw thumbnail */}
+  }
+  if(!done){
+    /* No canvas access: show the thumbnail centre-cropped into the
+       square frame over the neutral ambient gradient. */
+    img.src=src;
+    stage.style.setProperty("--amb-h",222);
+    stage.style.setProperty("--amb-s","30%");
+  }
+  img.classList.remove("swap");void img.offsetWidth;img.classList.add("swap");
+}
 function setCover(src){
   src=src||"";
   if(src===currentCoverSrc){paintStageView();return;}
   currentCoverSrc=src;
-  var img=$("coverImg"),bg=$("coverBg");
-  if(src){
-    img.style.display="";img.src=src;
-    bg.style.display="";bg.src=src;
-  }else{
-    img.style.display="none";img.removeAttribute("src");
-    bg.style.display="none";bg.removeAttribute("src");
+  var token=++coverToken,img=$("coverImg"),stage=$("stage");
+  if(!src){
+    img.removeAttribute("src");
+    stage.style.setProperty("--amb-h",222);
+    stage.style.setProperty("--amb-s","30%");
+    stage.classList.add("no-cover");
+    paintStageView();
+    return;
   }
-  $("stage").classList.toggle("no-cover",!src);
+  stage.classList.remove("no-cover");
   paintStageView();
+  loadCoverImage(coverCandidates(src),0,function(im){
+    if(token!==coverToken)return; /* a newer track already took over */
+    applyCover(im,src);
+  });
 }
 function paintStageView(){
   var yt=curSvc.id==="ytmusic"&&!!curItem&&!ytApiFailed;
-  $("stage").classList.toggle("video-mode",stageView==="video"||ytApiFailed);
+  /* No artwork to show (thumbnail failed): reveal the video frame
+     itself rather than an empty ambient stage. */
+  $("stage").classList.toggle("video-mode",stageView==="video"||ytApiFailed||!currentCoverSrc);
   var btn=$("stageViewBtn");
   btn.hidden=!yt||!currentCoverSrc;
   btn.textContent=stageView==="video"?"封面":"影片";
@@ -1364,8 +1583,9 @@ function onYtError(e){
     },800);
   }
 }
-$("coverImg").addEventListener("error",function(){setCover("");});
-$("coverBg").addEventListener("error",function(){this.style.display="none";});
+$("coverImg").addEventListener("error",function(){
+  if(currentCoverSrc)setCover("");
+});
 $("coverOverlay").addEventListener("click",function(){togglePlay();});
 
 /* ================= Spotify player (Embed iFrame API) ================= */
