@@ -10,8 +10,11 @@
      theme-color and the page background are the same pure #000, so
      status bar, safe area and page meet with no visible band. -->
 <meta name="theme-color" content="#000000" />
-<!-- v20: ad-reveal toggle shrunk to a small capsule ("廣告" /
-     "封面") with a tiny v20 marker, also shown in 換歌單, so the
+<!-- v21: after an ad, cover/title/artist/progress now refresh on
+     their own (poll + return-to-cover + state-change bursts)
+     instead of staying on the previous song until the screen is
+     tapped. The v20 small capsule ("廣告" / "封面") stays, with
+     its tiny marker bumped to v21, also shown in 換歌單, so the
      driver can tell at a glance whether the phone picked up this
      build or is still serving a cached older one. -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -839,7 +842,7 @@
       </div>
       <div class="stage-badge" id="stageBadge" hidden>示範歌單</div>
       <div class="stage-badge" id="adBadge" hidden>廣告播放中 · 可略過</div>
-      <button class="ad-toggle" id="adToggle" hidden aria-pressed="false" aria-label="露出廣告畫面" title="露出廣告畫面"><span class="ad-dot" aria-hidden="true"></span><span class="ad-lab">廣告</span><span class="ad-ver">v20</span></button>
+      <button class="ad-toggle" id="adToggle" hidden aria-pressed="false" aria-label="露出廣告畫面" title="露出廣告畫面"><span class="ad-dot" aria-hidden="true"></span><span class="ad-lab">廣告</span><span class="ad-ver">v21</span></button>
     </div>
 
     <div class="now">
@@ -893,7 +896,7 @@
       <div class="saved-title">我的歌單</div>
       <div id="savedList"></div>
       <p class="note">貼一次就記住，下次打開直接播；歌單存在這台裝置的瀏覽器裡，換裝置要重新貼。上方膠囊點 ✕ 可移除歌單，點正在播的歌單可暫停／繼續。</p>
-      <p class="note">版本 v20 · 廣告按鈕小膠囊</p>
+      <p class="note">版本 v21 · 廣告後自動換封面歌名</p>
     </div>
   </section>
 </main>
@@ -1701,25 +1704,58 @@ function loadYtItem(item,autoplay){
     }
   }catch(e){}
 }
+/* v21: this used to bail out whenever the ad reveal was up, and it
+   only ran on player state changes — so when an ad ended and the
+   next song started while the reveal was still latched, that
+   song's cover/title update was discarded, and returning to the
+   cover never re-asked. The display stayed on the previous song
+   until a tap forced a pause/play state change. Now the guard is
+   data-driven instead of mode-driven, and refresh runs from the
+   450ms poll, on return-to-cover, and in a short burst after
+   state changes (getVideoData can lag the transition):
+     - a video_id outside the expected queue is the ad: skip;
+     - a strong ad suspect (same id, title/duration swapped for
+       the ad's) is the ad timeline: skip;
+     - with no expected ids to verify against, don't trust the
+       data while an ad is revealed, or just dismissed by hand
+       while still suspected (a weak suspect alone must not block
+       a legit short track's title);
+     - otherwise the data is the real song, even if the reveal is
+       still up, so the cover underneath is already correct when
+       it auto-returns or the driver taps 「封面」. */
+var ytShownKey="";
 function refreshYtMeta(){
-  if(!ytReady||!ytPlayer.getVideoData||ytAdMode)return;
+  if(!ytReady||!ytPlayer.getVideoData)return;
+  if(!curItem||curSvc.id!=="ytmusic")return;
   try{
     var d=ytPlayer.getVideoData()||{};
-    /* During an ad the player reports the ad's title/thumbnail;
-       keep showing the song's instead. */
+    if(!d.video_id)return;
     var expected=ytExpectedIds();
-    if(expected&&d.video_id&&expected.indexOf(d.video_id)===-1)return;
-    if(d.title){
-      var sub=d.author||"";
-      var pl=ytPlayer.getPlaylist?ytPlayer.getPlaylist():null;
-      var idx=ytPlayer.getPlaylistIndex?ytPlayer.getPlaylistIndex():-1;
-      if(pl&&pl.length>1&&idx>=0)sub+=(sub?" · ":"")+"第 "+(idx+1)+" / "+pl.length+" 首";
-      if(curItem&&curItem.demo)sub+=(sub?" · ":"")+"示範歌單，點「換歌單」貼你的";
-      else if(curItem&&curItem.name&&curItem.kind!=="yt-video")sub+=(sub?" · ":"")+curItem.name;
-      setTitle(d.title,sub);
+    if(expected&&expected.indexOf(d.video_id)===-1)return;
+    if(ytAdSuspect>=2)return;
+    if(!expected&&(ytAdMode||(ytAdSuppress&&ytAdSuspect>0)))return;
+    var sub=d.author||"";
+    var pl=ytPlayer.getPlaylist?ytPlayer.getPlaylist():null;
+    var idx=ytPlayer.getPlaylistIndex?ytPlayer.getPlaylistIndex():-1;
+    if(pl&&pl.length>1&&idx>=0)sub+=(sub?" · ":"")+"第 "+(idx+1)+" / "+pl.length+" 首";
+    if(curItem.demo)sub+=(sub?" · ":"")+"示範歌單，點「換歌單」貼你的";
+    else if(curItem.name&&curItem.kind!=="yt-video")sub+=(sub?" · ":"")+curItem.name;
+    var key=d.video_id+"|"+(d.title||"")+"|"+sub;
+    if(key!==ytShownKey||(d.title&&$("songTitle").textContent!==d.title)){
+      ytShownKey=key;
+      if(d.title)setTitle(d.title,sub);
+      setCover("https://i.ytimg.com/vi/"+d.video_id+"/hqdefault.jpg");
     }
-    if(d.video_id)setCover("https://i.ytimg.com/vi/"+d.video_id+"/hqdefault.jpg");
+    paintProgress(ytPlayer.getCurrentTime()||0,ytPlayer.getDuration()||0);
   }catch(e){}
+}
+function scheduleYtMetaRefresh(){
+  /* A few spaced retries: right after an ad/track transition the
+     API may still describe the previous clip for a beat. The poll
+     keeps this honest afterwards, so no tap is ever needed. */
+  [0,350,900,1800].forEach(function(ms){
+    setTimeout(refreshYtMeta,ms);
+  });
 }
 function confirmYtQueue(){
   /* Mark the selected item as the queue the player really holds, but only
@@ -1745,6 +1781,9 @@ function onYtState(e){
      check now and again shortly after, not only on the poll. */
   try{checkYtAd();}catch(err){}
   setTimeout(function(){try{checkYtAd();}catch(err){}},550);
+  /* Buffering/playing is a track or ad transition: re-ask for the
+     cover/title a few times as the data catches up (v21). */
+  if(e.data===1||e.data===3)scheduleYtMetaRefresh();
   if(e.data===1){ytErrStreak=0;confirmYtQueue();setPlayingUI(true);refreshYtMeta();}
   else if(e.data===2||e.data===0){setPlayingUI(false);refreshYtMeta();}
   else if(e.data===5){confirmYtQueue();setPlayingUI(false);refreshYtMeta();
@@ -1811,15 +1850,17 @@ function onYtError(e){
    the ad clears. */
 var ytAdMode=false,ytAdManual=false,ytAdManualSaw=false,ytAdSuppress=false;
 var ytAdSuspectStreak=0,ytAdClearStreak=0,ytAdSuppressClear=0;
+var ytAdSuspect=0; /* last checkYtAd verdict: 0 none, 1 weak, 2 strong */
 var ytKnownIds=null,ytKnownIdsKey="";
 var ytTrackInfo=null; /* last known-good {id,title,dur} */
 var ytLastIndex=-1,ytQueueEnded=false;
 function paintAdToggle(){
   var b=$("adToggle");if(!b)return;
   b.hidden=!(curSvc&&curSvc.id==="ytmusic"&&curItem);
-  /* Small capsule (v20): cover mode offers 「廣告」 (reveal the
-     player so the skip button can be tapped), revealed mode
-     offers 「封面」 (back to the artwork). The tiny v20 marker
+  /* Small capsule (v20, marker v21): cover mode offers 「廣告」
+     (reveal the player so the skip button can be tapped),
+     revealed mode offers 「封面」 (back to the artwork). The tiny
+     version marker
      rides along in both states, so a screenshot proves whether
      the phone runs this build or a cached older one. */
   var lab=b.querySelector(".ad-lab");
@@ -1904,6 +1945,7 @@ function fitAdPlayer(){
   }catch(e){}
 }
 function setAdMode(on){
+  var wasAdMode=ytAdMode;
   ytAdMode=on;
   $("stage").classList.toggle("ad-mode",on);
   $("adBadge").hidden=!on||ytAdManual;
@@ -1923,6 +1965,11 @@ function setAdMode(on){
   fitAdPlayer();
   requestAnimationFrame(fitAdPlayer);
   setTimeout(fitAdPlayer,350);
+  /* Back to the cover (auto-return after the ad, or the driver
+     tapped 「封面」): the song may have changed underneath, so
+     refresh cover/title/artist/progress now instead of waiting
+     for a tap on the screen (v21). */
+  if(wasAdMode&&!on)scheduleYtMetaRefresh();
 }
 /* Rotating the phone mid-ad changes the stage; re-fit so the skip
    button stays inside it in the new orientation too. Events alone
@@ -1950,7 +1997,8 @@ if(window.visualViewport)
   });
 setInterval(function(){if(ytAdMode)fitAdPlayer();},300);
 function resetAdWatch(){
-  ytAdSuspectStreak=0;ytAdClearStreak=0;ytAdSuppressClear=0;
+  ytAdSuspectStreak=0;ytAdClearStreak=0;ytAdSuppressClear=0;ytAdSuspect=0;
+  ytShownKey="";
   ytAdManual=false;ytAdManualSaw=false;ytAdSuppress=false;
   ytTrackInfo=null;ytLastIndex=-1;ytQueueEnded=false;
   if(ytAdMode)setAdMode(false);else paintAdToggle();
@@ -2017,6 +2065,7 @@ function checkYtAd(){
       (curItem.kind==="yt-list"||curItem.kind==="yt-queue")){suspect=1;need=3;}
     else if(dur>0&&dur<=40&&(!known||known.dur<=40)){suspect=1;need=5;}
   }
+  ytAdSuspect=suspect;
   if(idx>=0&&!suspect)ytLastIndex=idx;
   /* Learn the real track while it plays clean; never overwrite a
      known long track with a short ad timeline under the same id. */
@@ -2304,6 +2353,11 @@ setInterval(function(){
   if(curSvc.id==="ytmusic"&&ytReady&&curItem){
     try{paintProgress(ytPlayer.getCurrentTime()||0,ytPlayer.getDuration()||0);}catch(e){}
     checkYtAd();
+    /* v21: keep cover/title/artist in step with whatever is
+       actually playing, so an ad ending or a track change shows
+       up on its own — no tap needed. Runs after checkYtAd so the
+       ad-suspect verdict it consults is fresh. */
+    refreshYtMeta();
   }else if(curSvc.id==="spotify"&&spotifyReady&&curItem){
     var cur=spotifyPos.cur+(spotifyPos.paused?0:(Date.now()-spotifyPos.at)/1000);
     paintProgress(Math.min(cur,spotifyPos.dur||cur),spotifyPos.dur);
