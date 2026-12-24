@@ -288,6 +288,20 @@
   .cover-overlay{transition:opacity .25s ease}
   .stage.ad-mode .cover-overlay{opacity:0;pointer-events:none}
   #adBadge{left:auto;right:10px;z-index:5;pointer-events:none}
+  /* Manual ad reveal: auto-detection can miss (the API reports the
+     song, not the ad), so the driver can always expose the player
+     himself when he hears an ad. Bottom-left, clear of YouTube's
+     own skip button at bottom-right; stays above the revealed
+     frame so it doubles as the way back to the cover. */
+  .ad-toggle{position:absolute;left:10px;bottom:10px;z-index:6;min-height:42px;
+    padding:8px 15px;border-radius:999px;cursor:pointer;
+    background:rgba(4,6,10,.68);border:1px solid rgba(255,255,255,.3);color:#fff;
+    font-size:13px;font-weight:800;letter-spacing:.04em;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    box-shadow:0 8px 22px rgba(0,0,0,.5)}
+  .ad-toggle[hidden]{display:none}
+  .ad-toggle:active{transform:scale(.96)}
+  .stage.ad-mode .ad-toggle{border-color:var(--amber);color:#ffe1a8}
   .stage-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     padding:18px;text-align:center;
     background:radial-gradient(420px 260px at 50% 38%,color-mix(in srgb,var(--svc) 16%, transparent),transparent 70%)}
@@ -771,6 +785,7 @@
       </div>
       <div class="stage-badge" id="stageBadge" hidden>示範歌單</div>
       <div class="stage-badge" id="adBadge" hidden>廣告播放中 · 可略過</div>
+      <button class="ad-toggle" id="adToggle" hidden aria-pressed="false">廣告？露出略過</button>
     </div>
 
     <div class="now">
@@ -1344,6 +1359,7 @@ function showLayer(id){
     $(x).hidden=x!==id;
   });
   $("stageBadge").hidden=!(curItem&&curItem.demo);
+  paintAdToggle();
 }
 
 /* ================= YouTube player (IFrame API) ================= */
@@ -1625,7 +1641,7 @@ function loadYtItem(item,autoplay){
   }catch(e){}
 }
 function refreshYtMeta(){
-  if(!ytReady||!ytPlayer.getVideoData)return;
+  if(!ytReady||!ytPlayer.getVideoData||ytAdMode)return;
   try{
     var d=ytPlayer.getVideoData()||{};
     /* During an ad the player reports the ad's title/thumbnail;
@@ -1663,6 +1679,11 @@ function confirmYtQueue(){
 }
 function onYtState(e){
   if(curSvc.id!=="ytmusic")return;
+  if(e.data===0)ytQueueEnded=true;
+  /* Ad breaks surface as fresh buffering/playing transitions;
+     check now and again shortly after, not only on the poll. */
+  try{checkYtAd();}catch(err){}
+  setTimeout(function(){try{checkYtAd();}catch(err){}},550);
   if(e.data===1){ytErrStreak=0;confirmYtQueue();setPlayingUI(true);refreshYtMeta();}
   else if(e.data===2||e.data===0){setPlayingUI(false);refreshYtMeta();}
   else if(e.data===5){confirmYtQueue();setPlayingUI(false);refreshYtMeta();
@@ -1701,26 +1722,51 @@ function onYtError(e){
 }
 /* ---------- ad reveal ----------
    The cover normally hides the MV, which also hides an ad's
-   "略過廣告" button. The IFrame API has no ad flag, so an ad is
-   inferred conservatively from what it does report: while an ad
-   plays, getVideoData() describes the ad, whose video_id is not
-   one of the queued songs. Detection therefore needs the queue's
-   id set (single video / id queue / loaded playlist); without it
-   nothing is revealed. A foreign id only counts when the clip is
-   ad-length (<= 5 min) or untitled, so a long recommended song
-   after the queue ends is not mistaken for an ad. A weaker signal
-   (queued id but no title on a short clip) needs twice as many
-   consecutive polls. Entry requires the playing state; once
-   revealed, the frame stays up while the ad is paused too, and
-   drops back under the cover after two clear polls. */
-var ytAdMode=false,ytAdSuspectStreak=0,ytAdClearStreak=0;
+   "略過廣告" button. The IFrame API has no ad flag, and what it
+   reports during an ad varies: sometimes getVideoData() describes
+   the ad (a video_id outside the queue), sometimes it keeps
+   describing the song while getDuration() collapses to the ad's
+   length, and for playlist links getPlaylist() may return nothing
+   until the first song actually starts — exactly when a pre-roll
+   ad is playing. The first version trusted only the foreign-id
+   signal (and only for clips <= 5 min), so a real ad played with
+   sound but never revealed. Detection is therefore multi-signal:
+     strong: foreign video_id (any length), or the known track's
+       duration collapsing to a short clip, or its title swapping
+       on a short clip;
+     weak (more consecutive polls): untitled short clip, playlist
+       index dropping to -1 mid-queue, or a <= 40s clip where a
+       song is expected (typical ad lengths; a rare short interlude
+       can false-trigger — dismissing it suppresses re-entry until
+       that clip clears).
+   Playlist ids are cached in memory and on the saved item, so a
+   pre-roll ad on the next session is still recognisable before
+   getPlaylist() answers. And because no inference is certain, the
+   stage carries a manual "廣告？露出略過" button: hearing an ad
+   always gets the driver to the skip button in one tap, including
+   in the bare-embed fallback where there is no API at all. A
+   manual reveal latches until tapped back, unless detection did
+   see the ad, in which case it auto-returns to the cover after
+   the ad clears. */
+var ytAdMode=false,ytAdManual=false,ytAdManualSaw=false,ytAdSuppress=false;
+var ytAdSuspectStreak=0,ytAdClearStreak=0,ytAdSuppressClear=0;
+var ytKnownIds=null,ytKnownIdsKey="";
+var ytTrackInfo=null; /* last known-good {id,title,dur} */
+var ytLastIndex=-1,ytQueueEnded=false;
+function paintAdToggle(){
+  var b=$("adToggle");if(!b)return;
+  b.hidden=!(curSvc&&curSvc.id==="ytmusic"&&curItem);
+  b.textContent=ytAdMode?"回到封面":"廣告？露出略過";
+  b.setAttribute("aria-pressed",ytAdMode?"true":"false");
+}
 function setAdMode(on){
-  if(ytAdMode===on)return;
   ytAdMode=on;
   $("stage").classList.toggle("ad-mode",on);
-  $("adBadge").hidden=!on;
+  $("adBadge").hidden=!on||ytAdManual;
+  paintAdToggle();
   try{
-    var fr=ytReady?ytPlayer.getIframe():null;
+    var fr=(ytReady&&ytPlayer)?ytPlayer.getIframe()
+      :document.querySelector("#ytMount iframe");
     if(fr){
       if(on){fr.removeAttribute("aria-hidden");fr.removeAttribute("tabindex");}
       else{fr.setAttribute("aria-hidden","true");fr.setAttribute("tabindex","-1");}
@@ -1728,7 +1774,10 @@ function setAdMode(on){
   }catch(e){}
 }
 function resetAdWatch(){
-  ytAdSuspectStreak=0;ytAdClearStreak=0;setAdMode(false);
+  ytAdSuspectStreak=0;ytAdClearStreak=0;ytAdSuppressClear=0;
+  ytAdManual=false;ytAdManualSaw=false;ytAdSuppress=false;
+  ytTrackInfo=null;ytLastIndex=-1;ytQueueEnded=false;
+  if(ytAdMode)setAdMode(false);else paintAdToggle();
 }
 function ytExpectedIds(){
   if(!curItem)return null;
@@ -1736,43 +1785,112 @@ function ytExpectedIds(){
   if(curItem.kind==="yt-queue")
     return (curItem.ids&&curItem.ids.length)?curItem.ids:null;
   if(curItem.kind==="yt-list"){
-    try{
-      var pl=ytPlayer.getPlaylist?ytPlayer.getPlaylist():null;
-      return (pl&&pl.length)?pl:null;
-    }catch(e){return null;}
+    var pl=null;
+    try{pl=(ytPlayer&&ytPlayer.getPlaylist)?ytPlayer.getPlaylist():null;}catch(e){}
+    if(pl&&pl.length){
+      var key=itemKey(curItem);
+      if(ytKnownIdsKey!==key||!ytKnownIds||ytKnownIds.join(",")!==pl.join(",")){
+        ytKnownIds=pl.slice();ytKnownIdsKey=key;
+        /* Remember the ids on the saved playlist: next session a
+           pre-roll ad is recognisable before getPlaylist() answers. */
+        if(!curItem.demo){
+          var cached=pl.slice(0,300);
+          if(!curItem.idsCache||curItem.idsCache.join(",")!==cached.join(",")){
+            curItem.idsCache=cached;
+            for(var i=0;i<store.lists.length;i++)
+              if(store.lists[i].id===curItem.id)store.lists[i].idsCache=cached;
+            persist();
+          }
+        }
+      }
+      return pl;
+    }
+    if(ytKnownIds&&ytKnownIdsKey===itemKey(curItem))return ytKnownIds;
+    if(curItem.idsCache&&curItem.idsCache.length)return curItem.idsCache;
+    return null;
   }
   return null;
 }
 function checkYtAd(){
-  if(curSvc.id!=="ytmusic"||!ytReady||!curItem||ytApiFailed){
-    resetAdWatch();return;
+  if(curSvc.id!=="ytmusic"||!curItem){
+    if(ytAdMode||ytAdManual)resetAdWatch();
+    return;
   }
-  var d,state,dur;
+  /* No API (fallback embed / still loading): auto-detection is
+     impossible, but a manual reveal must stay latched. */
+  if(!ytReady||ytApiFailed)return;
+  var d,state,dur,idx=-1;
   try{
     d=ytPlayer.getVideoData()||{};
     state=ytPlayer.getPlayerState();
     dur=ytPlayer.getDuration()||0;
+    idx=ytPlayer.getPlaylistIndex?ytPlayer.getPlaylistIndex():-1;
   }catch(e){return;}
-  var expected=ytExpectedIds(),suspect=0; /* 0 none, 1 weak, 2 strong */
-  if(expected&&d.video_id){
-    if(expected.indexOf(d.video_id)===-1){
-      if(dur<=300||!d.title)suspect=2;
-    }else if(!d.title&&dur>0&&dur<=240)suspect=1;
+  var expected=ytExpectedIds();
+  var foreign=!!(expected&&d.video_id&&expected.indexOf(d.video_id)===-1);
+  if(!foreign&&d.video_id&&state===1)ytQueueEnded=false;
+  var known=(ytTrackInfo&&d.video_id&&ytTrackInfo.id===d.video_id)?ytTrackInfo:null;
+  var suspect=0,need=2; /* 0 none, 1 weak, 2 strong */
+  if(foreign&&!ytQueueEnded){
+    suspect=2;need=2;
+  }else if(d.video_id){
+    if(known&&known.dur>=90&&dur>0&&dur<=90&&dur<known.dur*0.55){suspect=2;need=2;}
+    else if(known&&known.title&&d.title&&d.title!==known.title&&dur>0&&dur<=120){suspect=2;need=2;}
+    else if(!d.title&&dur>0&&dur<=240){suspect=1;need=4;}
+    else if(idx===-1&&ytLastIndex>=0&&dur>0&&dur<=180&&
+      (curItem.kind==="yt-list"||curItem.kind==="yt-queue")){suspect=1;need=3;}
+    else if(dur>0&&dur<=40&&(!known||known.dur<=40)){suspect=1;need=5;}
+  }
+  if(idx>=0&&!suspect)ytLastIndex=idx;
+  /* Learn the real track while it plays clean; never overwrite a
+     known long track with a short ad timeline under the same id. */
+  if(!suspect&&d.video_id&&d.title&&dur>0&&!foreign&&
+     (state===1||state===2||state===5)){
+    if(!(known&&known.dur>=90&&dur<known.dur*0.55))
+      ytTrackInfo={id:d.video_id,title:d.title,dur:dur};
+  }
+  if(ytAdSuppress){
+    if(!suspect){
+      ytAdSuppressClear++;
+      if(ytAdSuppressClear>=2){ytAdSuppress=false;ytAdSuppressClear=0;}
+    }else ytAdSuppressClear=0;
   }
   if(!ytAdMode){
-    if(suspect&&state===1){
+    if(suspect&&state===1&&!ytAdSuppress){
       ytAdSuspectStreak++;
-      if(ytAdSuspectStreak>=(suspect===2?2:4)){
-        ytAdSuspectStreak=0;ytAdClearStreak=0;setAdMode(true);
+      if(ytAdSuspectStreak>=need){
+        ytAdSuspectStreak=0;ytAdClearStreak=0;
+        ytAdManual=false;ytAdManualSaw=false;setAdMode(true);
       }
     }else ytAdSuspectStreak=0;
+  }else if(ytAdManual){
+    /* Latched by hand: only auto-return if detection actually saw
+       this ad and it has now cleared. */
+    if(suspect){ytAdManualSaw=true;ytAdClearStreak=0;}
+    else if(ytAdManualSaw){
+      ytAdClearStreak++;
+      if(ytAdClearStreak>=3){
+        ytAdClearStreak=0;ytAdManual=false;ytAdManualSaw=false;setAdMode(false);
+      }
+    }
   }else if(suspect&&state!==0){
     ytAdClearStreak=0;
   }else{
     ytAdClearStreak++;
-    if(ytAdClearStreak>=2){ytAdClearStreak=0;setAdMode(false);}
+    if(ytAdClearStreak>=3){ytAdClearStreak=0;setAdMode(false);}
   }
 }
+$("adToggle").addEventListener("click",function(){
+  if(ytAdMode){
+    /* Dismissed by hand (false alarm, or ad already skipped):
+       stay under the cover until this clip clears, so detection
+       does not immediately reveal it again. */
+    ytAdManual=false;ytAdManualSaw=false;
+    ytAdSuppress=true;ytAdSuppressClear=0;setAdMode(false);
+  }else{
+    ytAdSuppress=false;ytAdManual=true;ytAdManualSaw=false;setAdMode(true);
+  }
+});
 $("coverImg").addEventListener("error",function(){
   if(currentCoverSrc)setCover("");
 });
@@ -1945,7 +2063,7 @@ function togglePlay(){
       var st=ytPlayer.getPlayerState();
       if(st===1){ytWantPlay=false;ytPlayer.pauseVideo();}
       else if(!ytQueueIsSelected())reloadSelectedYt();
-      else{ytWantPlay=true;ytPlayer.playVideo();}
+      else{ytWantPlay=true;ytQueueEnded=false;ytPlayer.playVideo();}
     }catch(e){}
   }else if(curSvc.id==="spotify"){
     if(!curItem)return;
@@ -1959,6 +2077,7 @@ $("playBtn").addEventListener("click",togglePlay);
 $("prevBtn").addEventListener("click",function(){
   if(curSvc.id!=="ytmusic"||!ytReady||!curItem)return;
   if(!ytQueueIsSelected()){reloadSelectedYt();return;}
+  ytQueueEnded=false;
   try{
     if(ytPlayer.getCurrentTime()>3)ytPlayer.seekTo(0,true);
     else ytPlayer.previousVideo();
@@ -1967,6 +2086,7 @@ $("prevBtn").addEventListener("click",function(){
 $("nextBtn").addEventListener("click",function(){
   if(curSvc.id!=="ytmusic"||!ytReady||!curItem)return;
   if(!ytQueueIsSelected()){reloadSelectedYt();return;}
+  ytQueueEnded=false;
   try{ytPlayer.nextVideo();}catch(e){}
 });
 $("shuffleBtn").addEventListener("click",function(){
@@ -2113,7 +2233,9 @@ function upsertItem(item){
     if(x.id===item.id||(x.svc===item.svc&&x.kind===item.kind&&
         ((item.list&&x.list===item.list)||(item.video&&x.video===item.video)||
          (item.uri&&x.uri===item.uri)||(item.src&&x.src===item.src)))){
-      item.id=x.id;store.lists[i]=item;persist();return item;
+      item.id=x.id;
+      if(x.idsCache&&!item.idsCache)item.idsCache=x.idsCache;
+      store.lists[i]=item;persist();return item;
     }
   }
   store.lists.push(item);persist();return item;
