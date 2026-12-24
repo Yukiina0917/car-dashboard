@@ -4,9 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<!-- Solid colour matching the page background, so the phone status bar
-     meets the page with a sharp edge — no translucent/blurred band. -->
-<meta name="theme-color" content="#04060a" />
+<!-- Home-screen (standalone) status bar: "black" paints the status
+     bar pure #000 and reserves its space (never the translucent
+     style, which lets the page show through blurred underneath).
+     theme-color and the page background are the same pure #000, so
+     status bar, safe area and page meet with no visible band. -->
+<meta name="theme-color" content="#000000" />
+<meta http-equiv="Cache-Control" content="no-cache" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -18,18 +22,19 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   :root{
-    --bg:#04060a; --panel:#0a0e16; --panel2:#0d1320; --line:#1c2740;
+    --bg:#000000; --panel:#0a0e16; --panel2:#0d1320; --line:#1c2740;
     --ink:#eef4ff; --muted:#8fa3c4; --dim:#5c6f8f;
     --cyan:#22d3ee; --cyan2:#38bdf8; --red:#ff2d3f; --amber:#ffb020; --green:#2ee66b;
     --svc:#ff2d3f;
   }
-  /* Solid background edge to edge: no glow/gradient at the top (or
-     bottom) edge, so the strip between the status bar and the panels
-     is the same flat colour as the status bar — crisp, not blurred. */
-  html{height:100%;background:#04060a}
+  /* Solid pure-black background edge to edge, extending through the
+     safe area: no glow/gradient at the top (or bottom) edge, and the
+     exact colour of the black status bar above it — so there is no
+     strip, tint or blur between the status bar and the panels. */
+  html{height:100%;background:#000000;background-color:#000000}
   body{
     height:100%;
-    margin:0;background:var(--bg);
+    margin:0;background:#000000;background-color:#000000;
     color:var(--ink);
     font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
     overflow:hidden;
@@ -41,7 +46,7 @@
   /* ---------- layout ---------- */
   .dash{
     height:100dvh;display:grid;grid-template-columns:1.08fr .92fr;gap:10px;
-    background:var(--bg);
+    background:#000000;background-color:#000000;
     padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px))
             calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))
             calc(12px + env(safe-area-inset-left,0px));
@@ -278,7 +283,7 @@
     border:1px solid var(--line);box-shadow:0 14px 34px rgba(0,0,0,.6),0 0 30px color-mix(in srgb,var(--svc) 25%, transparent);
     animation:spin 9s linear infinite}
   .disc::after{content:"";position:absolute;inset:34%;border-radius:50%;background:var(--svc)}
-  .disc::before{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#04060a;z-index:1}
+  .disc::before{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#000000;z-index:1}
   @keyframes spin{to{transform:rotate(360deg)}}
   .stage-empty h2{margin:0;font-size:clamp(17px,3.2vh,22px);font-weight:900;letter-spacing:.04em}
   .stage-empty p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.6;max-width:32em}
